@@ -912,7 +912,25 @@ def tasks_block(run, tasks, explanation=None):
     )
 
 
-def render_run_page(store, run_id, authority, verdict, workspace=None, root=None):
+def run_usage_panel(store, run_id, root, probe=None):
+    """The usage of the agents this run's steps use, from the one usage function (`R-OG-96.1`)."""
+
+    if not root:
+        return ""
+    run = store.run(run_id)
+    names = []
+    for step in store.steps(run_id):
+        name = step["agent"] or run["kind"]
+        if step["name"] != "approval" and name not in names:
+            names.append(name)
+    snapshot = views_json.host_snapshot(root)
+    card = views_json.ollama(snapshot, views_json.measurements(root), probe) if probe else None
+    return agent_usage_panel(
+        [(name, True, "") for name in names], views_json.usage_readings(root), ollama=card,
+        installed={name: views_json.client_installed(name, snapshot) for name in names})
+
+
+def render_run_page(store, run_id, authority, verdict, workspace=None, root=None, probe=None):
     """One run: its state, its six steps, its plan and its questions (`19.4`, `6.1`)."""
 
     resolved_workspace = workspace if workspace is not None else REPO_ROOT
@@ -957,6 +975,7 @@ def render_run_page(store, run_id, authority, verdict, workspace=None, root=None
         + inspection_block(run, detail)
         + tasks_block(store.run(run_id), detail["tasks"], detail.get("tasks_explanation"))
         + role_pairs_block(detail)
+        + run_usage_panel(store, run_id, root, probe)
         + analysis_jump_link()
         + analysis_block(overlay, FLOW["flow"])
         + '<section class="card card-plan">'
@@ -976,6 +995,13 @@ def delivery_line(detail):
     failure = detail.get("delivery")
     if not failure:
         return ""
+    if failure.get("merged_as"):
+        return (
+            '<p class="delivery-by-hand" data-delivered-by-hand>'
+            f'Delivered by hand: <span data-field="delivery-merge-text">merged as {_escape(failure["merged_as"])} '
+            f'outside the console</span> (on {_escape(failure["branch"])}); '
+            f'the waiting commit <code data-field="delivery-commit">{_escape(failure["commit"])}</code> '
+            "is already on that branch, so there is nothing to retry.</p>")
     return (
         '<p class="delivery-failure" data-delivery-failed>'
         f'Delivery failed: <span data-field="delivery-reason">{_escape(failure["reason"])}</span> '
@@ -1515,11 +1541,17 @@ def choice_panel(run_id, steps, route):
     and the new pair (`app.js`).
     """
 
-    options = [step for step in steps if step["status"] in ("failed", "pending") and step["name"] != "approval"]
+    options = [step for step in steps if step["status"] in ("failed", "pending", "uncertain")
+               and step["name"] != "approval"]
     if not options:
         return ""
+    uncertain = any(step["status"] == "uncertain" for step in options)
+    warning = (
+        '<p class="attention" data-uncertain-note>An uncertain step may have partly run. Changing its agent and '
+        "model asks you to accept the partial effects first; the change is audited.</p>"
+        if uncertain else "")
     rows = "".join(
-        f'<option value="{_escape(step["name"])}" '
+        f'<option value="{_escape(step["name"])}" data-status="{_escape(step["status"])}" '
         f'data-pair="{_escape(pair_words(step.get("agent") or "none", step.get("model") or ""))}">'
         f'{_escape(step["name"])} ({_escape(step["status"])})</option>'
         for step in options)
@@ -1527,7 +1559,8 @@ def choice_panel(run_id, steps, route):
     return (
         '<fieldset class="choice-panel" data-choice-panel>'
         "<legend>Change the agent and model of a step</legend>"
-        "<p>Only a failed or pending step can change, never one that is running. The change is audited.</p>"
+        "<p>Only a failed, pending or uncertain step can change, never one that is running. The change is audited.</p>"
+        + warning +
         '<label for="choose-step">Step</label> '
         f'<select id="choose-step">{rows}</select> '
         '<label for="choose-agent">Agent</label> '
@@ -1583,7 +1616,7 @@ def allowance_warning(full, used):
     """The sentence naming a chosen agent with no allowance left, or ``""`` (`R-OG-60.1`)."""
 
     hit = [name for name in full if name in used]
-    return f"Warning: {', '.join(hit)} has no allowance left in its current window." if hit else ""
+    return views_json.ALLOWANCE_WARNING_TEMPLATE.format(agents=", ".join(hit)) if hit else ""
 
 
 def launch_summary(steps_text, defaults, full=(), used=()):
@@ -1608,7 +1641,8 @@ def launch_summary(steps_text, defaults, full=(), used=()):
         for label, value, key in rows)
     warning = allowance_warning(full, used)
     return ('<div class="summary" data-launch-summary role="group" aria-label="What will run"'
-            f' data-allowance-full="{_escape(",".join(full))}">'
+            f' data-allowance-full="{_escape(",".join(full))}"'
+            f' data-allowance-text="{_escape(views_json.ALLOWANCE_WARNING_TEMPLATE)}">'
             f'<h3>What will run</h3><dl>{items}</dl>'
             f'<p class="reason" data-allowance-warning role="status"{"" if warning else " hidden"}>'
             f"{_escape(warning)}</p></div>")
@@ -1619,7 +1653,7 @@ LAUNCH_MAX_PARALLEL = 20
 
 
 def render_launch_page(authority, verdict, service=None, root=None, roles=(),
-                       step_agents=None):
+                       step_agents=None, probe=None):
     """The launch surface (`R-OG-20.1`): five pickers, one confirmed gesture.
 
     `R-OG-20.1` asks for "a separate browser window with the launch form"; the
@@ -1649,7 +1683,11 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
     agents = views_json.launch_agents()
     # The stored readings only (`R-OG-36.6`): a load of this page starts no child.
     readings = views_json.usage_readings(root) if root else {}
-    usage_panel = agent_usage_panel(agents, readings)
+    snapshot = views_json.host_snapshot(root) if root else {}
+    card = views_json.ollama(snapshot, views_json.measurements(root), probe) if root and probe else None
+    usage_panel = agent_usage_panel(
+        agents, readings, ollama=card,
+        installed={name: views_json.client_installed(name, snapshot) for name, _ok, _why in agents} if root else None)
 
     def agent_options(selected):
         return "".join(
@@ -2575,35 +2613,41 @@ def _reset_text(window):
     return ""
 
 
-def usage_window_line(window):
+def usage_window_line(window, sentence=None):
     """One window of a card: its label and percentage in text, the bar, its reset (`R-OG-36.2`).
 
     The bar is a `<meter role="meter">` carrying its value; a value outside 0..100
-    draws no bar and shows the sentence as text. The label goes through `_escape`
-    like every other reading text.
+    draws no bar and shows the sentence as text. Every word comes from
+    `views_json` (`R-OG-96.1`): the sentence, the level word, the reset and the limit
+    text. ``sentence`` replaces the window's own text with the one the caller already
+    holds from `views_json.usage_state`, which carries the reset and the age.
     """
 
+    window = {**views_json.usage_window_fields(window), **window}
     label = _escape(window["name"])
-    if window["exhausted"]:
+    words = _escape(sentence if sentence is not None else window.get("text") or views_json.usage_sentence(window))
+    reset = "" if sentence is not None else _reset_text(window)
+    limit = window.get("limit_text") or ""
+    note = f' <span class="usage-limit">{_escape(limit)}</span>' if limit and sentence is None else ""
+    if window["percent"] is None:
         return (
-            f'<p class="usage exhausted" data-window="{label}" data-level="critical">'
-            f"{label} exhausted, refused {_escape(window['refused'] or '-')}.</p>"
+            f'<p class="{views_json.FULL_CLASS}" data-window="{label}" data-level="critical">'
+            f"{words}.{note}</p>"
         )
     percent = _escape(window["percent"])
     if not window["in_range"]:
         return (
             f'<p class="usage out-of-range" data-window="{label}">'
-            f"{label}: {percent}% used. Outside 0 to 100, so no gauge is drawn."
-            f"{_reset_text(window)}</p>"
+            f"{words}.{reset}</p>"
         )
-    level, word = views_json.usage_level(window["percent"])
+    level, word = window.get("level") or "ok", window.get("word") or ""
     marker = f' <strong class="usage-level">{_escape(word)}</strong>' if word else ""
     return (
-        f'<p class="usage" data-window="{label}" data-level="{level}">{label}: {percent}% used '
+        f'<p class="usage" data-window="{label}" data-level="{level}">{words} '
         f'<meter class="usage-meter" role="meter" min="0" max="100" '
         f'value="{percent}" data-level="{level}">{percent}%</meter>'
         f"{marker}"
-        f"{_reset_text(window)}</p>"
+        f"{reset}{note}</p>"
     )
 
 
@@ -2613,17 +2657,10 @@ def agents_without_allowance(agents, readings):
     Read from the stored readings only: a load of the Launch page starts no child.
     """
 
-    full = []
-    for name, _available, _reason in agents:
-        slug = views_json.AGENT_PROVIDER.get(name)
-        summary = views_json.reading_summary(readings.get(slug), slug) if slug else None
-        best = views_json.most_consumed_window(summary) if summary else None
-        if best is not None and best[1] >= 100:
-            full.append(name)
-    return full
+    return [name for name, _available, _reason in agents if views_json.usage_exhausted(name, readings)]
 
 
-def agent_usage_panel(agents, readings):
+def agent_usage_panel(agents, readings, ollama=None, installed=None):
     """`R-OG-52.4`: the usage of each agent of the launch window, as bars (`R-OG-36.6`).
 
     The most consumed window of the agent's stored reading, drawn as every other usage
@@ -2635,15 +2672,15 @@ def agent_usage_panel(agents, readings):
 
     items = []
     for name, _available, _reason in agents:
-        state = views_json.usage_state(name, readings)
+        state = views_json.usage_state(name, readings, ollama=ollama, installed=(installed or {}).get(name))
         if state["kind"] == "reason":
             body = f'<span class="usage-none" data-usage-sentence>{_escape(state["text"])}</span>'
         else:
             window, value = state["window"], state["value"]
-            body = usage_window_line(window)
-            if value >= views_json.USAGE_WARNING_PERCENT:
-                body += ('<span class="usage-warning"> Warning: at or above 80 percent of '
-                         "this window.</span>")
+            body = usage_window_line(window, sentence=state["text"])
+            warning = views_json.usage_warning_text(value)
+            if warning:
+                body += f'<span class="usage-warning"> {_escape(warning)}</span>'
         items.append(f'<li data-agent-usage="{_escape(name)}"><strong>{_escape(name)}</strong> {body}</li>')
     if not items:
         return ""
@@ -2695,7 +2732,9 @@ def usage_block(card, service, update=None, record=None):
         lines.append(usage_window_line(window))
     if not usage["windows"]:
         # `R-OG-89.1`: the sentence the Launch page prints for the same reading.
-        lines.append(f'<p class="usage-none" data-usage-sentence>{_escape(views_json.usage_reason(usage))}</p>')
+        lines.append(f'<p class="usage-none" data-usage-sentence>{_escape(card["usage_state"]["text"])}</p>')
+    else:
+        lines.append(f'<p class="usage-age" data-usage-sentence>{_escape(usage["age_text"])}.</p>')
     notes = [f'<p class="cli-version">CLI version {_escape(usage["cli_version"])}.</p>']
     if usage["windows"]:
         notes.append(
@@ -2715,19 +2754,12 @@ def usage_block(card, service, update=None, record=None):
         # Nothing to collapse: the version stands alone, so the card adds no control.
         lines.extend(notes)
     lines.append("</div>")
-    if card["id"] == "mistral":
-        # `R-OG-78.6`: only `vibe-app-server` reports these; the script updates them.
-        payg = usage["payg"] or "not reported"
-        lines.append(
-            f'<p class="plan" data-plan-for="mistral">Plan: {_escape(usage["plan"] or "not reported")}. '
-            f'Pay-as-you-go: {_escape(payg)}.</p>'
-        )
     estimate = card["estimate"]
     if estimate is not None:
         lines.append(
             '<p class="estimate">'
             f'{_escape(estimate["tokens_used"])} tokens used in the current window, '
-            f'estimate {_escape(estimate["estimate"])} drawn from exhausted windows, '
+            f'estimate {_escape(estimate["estimate"])} {views_json.ESTIMATE_PHRASE}, '
             f'{_escape(estimate["runs"])} runs behind it '
             f'({_escape(estimate["label"])}; {_escape(estimate["source"])}).</p>'
         )
@@ -2820,6 +2852,14 @@ def provider_updates(root):
             for slug in bridge.PROVIDERS}
 
 
+def plan_line(card):
+    """`R-OG-78.6`, `R-OG-96.4`: Vibe's plan and pay-as-you-go state, beside its authentication mode."""
+
+    if card["id"] != "mistral":
+        return ""
+    return (f'<p class="plan" data-plan-for="mistral">{_escape(views_json.usage_line(card["usage"], card=True))}.</p>')
+
+
 def render_providers_page(snapshot, readings, authority, verdict, service=None,
                           choices=None, catalogues=None, updates=None):
     """Seven cards, no key character, and a measured usage block (`R-OG-12`, `13.5`).
@@ -2862,7 +2902,8 @@ def render_providers_page(snapshot, readings, authority, verdict, service=None,
                 f'<h3>{_escape(card["label"])}</h3>'
                 f'<p>State <span class="chip" data-status="idle">{_escape(card["state"])}</span>.</p>'
                 f'<p class="reason">Not installed: looked in {_escape(card["looked"])}. '
-                f'To install it: {_escape(card["install"])}</p></article>'
+                f'To install it: {_escape(card["install"])}</p>'
+                f'<p class="usage-none" data-usage-sentence>{_escape(card["usage_state"]["text"])}</p></article>'
             )
             continue
         in_use = (' <span class="chip in-use" data-status="passed" data-in-use>In use</span>'
@@ -2873,6 +2914,7 @@ def render_providers_page(snapshot, readings, authority, verdict, service=None,
             f'<p>State <span class="chip" data-status="passed">'
             f'{_escape(card["state"])}</span>, version {_escape(card["version"])}{chosen}.</p>'
             f'<p>Authentication: {_escape(card["auth"])}.</p>'
+            + plan_line(card)
             + action_control("use", card["id"], "Use this provider", service)
             + mode_control(card, service)
             + f"{key_area}{sign_in}"
@@ -3070,7 +3112,7 @@ def _render_ollama(card, gate, authority, verdict):
         + f"<p>Ollama version {_escape(card['version'])}.</p>"
         f"<p>Image {_escape(card['image'])}, GPU {_escape(card['gpu'])}.</p>"
         f'<p class="usage-none" data-usage-sentence data-agent-usage="ollama">Usage: '
-        f'{_escape(views_json.usage_state("ollama", {})["text"])}</p>'
+        f'{_escape(views_json.usage_state("ollama", {}, ollama=card)["text"])}</p>'
         f'<p>OpenAI-compatible API at <span class="api">{_escape(card["api"])}</span> '
         "on loopback only: Ollama has no authentication.</p>"
         '<p><button type="button" data-action="stop" data-scope="model" '
@@ -4126,7 +4168,7 @@ def footer(aside):
 STATE_FILTERS = (
     ("all", "All states", None),
     ("active", "Active", views_json.ACTIVE_STATES),
-    ("completed", "Completed", ("completed",)),
+    ("completed", "Completed", ("completed", views.DELIVERED_BY_HAND_STATE)),
     ("failed", "Failed", views_json.FAILED_STATES),
     ("waiting", "Waiting", views_json.WAITING_STATES),
 )
@@ -4905,6 +4947,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                 service=service_state(self.server.service),
                 root=self.server.root,
                 roles=views_json.role_ids(self.server.profiles_dir),
+                probe=bridge.ollama_probe(*self.server.ollama_endpoint),
             ))
             return
         if target == "map":
@@ -4977,6 +5020,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                     body = render_run_page(
                         store, params["id"], self.server.authority, self.server.verdict,
                         workspace=self.server.workspace, root=self.server.root,
+                        probe=bridge.ollama_probe(*self.server.ollama_endpoint),
                     )
                 elif target == "transcript":
                     asked = parse_query(self.path).get("attempt")
@@ -5187,6 +5231,11 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                         "preview", "project", "record"):
                 if key in reply:
                     body[key] = reply[key]
+            if isinstance(body.get("reading"), dict) and isinstance(body.get("provider"), str):
+                # `R-OG-96.1`: the page draws what the one function words; it formats nothing itself.
+                body["summary"] = views_json.reading_summary(body["reading"], body["provider"])
+                body["state"] = views_json.usage_state(
+                    body["provider"], {body["provider"]: body["reading"]})["text"]
         self._read_line(status)
         self._send(status, views_json.as_json(body), content_type=JSON_TYPE)
 

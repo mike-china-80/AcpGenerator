@@ -128,6 +128,8 @@ requête se retrace, et comment le GUI explique un run.
 
 ## L10. Une livraison faite hors de la console est enregistrée (R-OG-L10)
 
+*Intégrée à la spécification de travail en v2.9.10 : R-OG-97.1 and R-OG-97.2 (`spec/orchestrator_gui.fr.md`, section 97).*
+
 - R-OG-L10.1 Quand `python -m orchestration deliver` (ou tout autre chemin) achève la
   livraison de la branche d'un run, le run DOIT quitter l'état « completed, delivery
   failed » et effacer son erreur de livraison, pour que la liste et la page du run ne
@@ -140,6 +142,8 @@ requête se retrace, et comment le GUI explique un run.
 
 ## L11. Une étape en lecture seule ne laisse jamais la livraison bloquée (R-OG-L11)
 
+*Intégrée à la spécification de travail en v2.9.10 : R-OG-98.1 and R-OG-98.2 (`spec/orchestrator_gui.fr.md`, section 98).*
+
 - R-OG-L11.1 Les fichiers de rapport que les étapes `review` et `validate` écrivent sous
   `docs/plans/` (run-`<id>`-review.md, run-`<id>`-validate.md) DOIVENT être commités sur
   la branche de tâche par la console une fois l'étape passée, parce que ces étapes
@@ -151,6 +155,8 @@ requête se retrace, et comment le GUI explique un run.
   commite. *Check :* un arbre sale semé affiche les fichiers et la commande.
 
 ## L12. Le bloc de tâches est décrit une fois, avec un exemple (R-OG-L12)
+
+*Intégrée à la spécification de travail en v2.9.10 : R-OG-95.1 to R-OG-95.3 (`spec/orchestrator_gui.fr.md`, section 95).*
 
 - R-OG-L12.1 Tout endroit qui dit à un modèle d'écrire le bloc `acp-tasks` (les prompts
   du plan et du plan-review, `agents/developer.md`, `agents/team_lead.md`) DOIT porter un
@@ -165,6 +171,8 @@ requête se retrace, et comment le GUI explique un run.
   texte de refus et s'arrête à 3.
 
 ## L13. L'usage est une valeur ou une raison, d'une seule fonction, partout (R-OG-L13)
+
+*Intégrée à la spécification de travail en v2.9.10 : R-OG-96.1 to R-OG-96.5 (`spec/orchestrator_gui.fr.md`, section 96).*
 
 - R-OG-L13.1 Tout endroit qui montre ou lit un usage (la page Providers et ses détails,
   la page Launch, l'en-tête, la liste des runs, la page du run, la page Ollama, la

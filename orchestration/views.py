@@ -14,8 +14,11 @@ and the GUI live tail print the same bytes for the same record.
 
 import datetime
 import json
+import re
+import subprocess
 import sys
 import unicodedata
+from pathlib import Path
 
 from . import agents as agents_module
 from . import textsafe
@@ -225,9 +228,82 @@ def delivery_failure(run):
     error = run["delivery_error"] if "delivery_error" in run.keys() else None
     if not error:
         return None
-    reason, _, rest = str(error).partition("\n")
-    commit = rest[len(WAITING_COMMIT_MARK):] if rest.startswith(WAITING_COMMIT_MARK) else None
+    reason, mark, commit = str(error).rpartition("\n" + WAITING_COMMIT_MARK)
+    if not mark:
+        reason, commit = str(error), None
     return {"reason": reason, "commit": commit or None, "command": DELIVERY_RETRY_COMMAND}
+
+
+#: `R-OG-97` (L10): the word of a run whose delivery failed in the console but whose waiting
+#: commit is already on the default branch (merged by hand or by `deliver`).
+DELIVERED_BY_HAND_STATE = "completed, delivered by hand"
+
+
+def _git_text(workspace, *args):
+    # The delivery's own launcher: resolved executable and minimal environment (`R-A-62`),
+    # so a `git` planted in the checkout never runs and no token is handed to the child.
+    from . import delivery
+
+    try:
+        done = delivery.default_git(workspace, *args, check=False)
+    except (delivery.DeliveryError, OSError):
+        return None
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+def _release_published(workspace, reason, commit):
+    """Whether a release the delivery failed to publish exists now, tag and remote branch."""
+
+    from . import delivery
+
+    found = re.match(re.escape(delivery.RELEASE_FAILED_MARK) + r"(v\d+\.\d+\.\d+):", reason)
+    if not found:
+        return True
+    return all(
+        _git_text(workspace, "merge-base", "--is-ancestor", commit, ref) is not None
+        for ref in (f"refs/tags/{found.group(1)}", f"refs/remotes/origin/{found.group(1)}"))
+
+
+def delivered_by_hand(store, run):
+    """``{"commit", "merged_as", "branch"}`` when the waiting commit is already on the default branch.
+
+    Derived from git alone (`merge-base --is-ancestor`), read-only and local: the commit is the one the
+    delivery error recorded, never a value the run supplies in free text. ``None`` otherwise.
+    """
+
+    failure = delivery_failure(run)
+    commit = failure["commit"] if failure else None
+    if not commit or not re.fullmatch(r"[0-9a-f]{7,64}", commit):
+        return None
+    workspace = Path(store.directory).parent
+    if _git_text(workspace, "rev-parse", "--verify", "-q", commit + "^{commit}") is None:
+        return None
+    candidates = []
+    head = _git_text(workspace, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
+    if head:
+        candidates.append(head)
+    candidates += ["main", "master"]
+    for branch in candidates:
+        if _git_text(workspace, "rev-parse", "--verify", "-q", branch + "^{commit}") is None:
+            continue
+        if _git_text(workspace, "merge-base", "--is-ancestor", commit, branch) is None:
+            continue
+        if not _release_published(workspace, failure["reason"], commit):
+            return None
+        # Oldest first, with no `-1`: git limits before it reverses, which would name the
+        # newest merge instead of the one that brought the commit in.
+        merges = (_git_text(workspace, "log", "--merges", "--first-parent", "--ancestry-path",
+                            "--reverse", "--format=%H", f"{commit}..{branch}") or "").split()
+        merge = merges[0] if merges else None
+        if merge and _git_text(workspace, "merge-base", "--is-ancestor", commit, merge + "^1") is not None:
+            merge = None  # the commit was already on the branch before that merge
+        merged = merge or _git_text(workspace, "rev-parse", commit + "^{commit}") or commit
+        return {"commit": commit, "merged_as": merged[:7], "branch": branch}
+    return None
+
+
+def delivered_by_hand_text(found):
+    return f"merged as {found['merged_as']} outside the console (on {found['branch']})."
 
 
 def delivery_failure_text(failure):
@@ -258,6 +334,8 @@ def run_state(store, run_id):
         # though every step passed; a successful retry clears the error.
         delivery_error = run["delivery_error"] if "delivery_error" in run.keys() else None
         if delivery_error:
+            if delivered_by_hand(store, run) is not None:
+                return DELIVERED_BY_HAND_STATE, None
             return DELIVERY_FAILED_STATE, None
         return "completed", None
     if current["status"] == "uncertain":
@@ -363,6 +441,8 @@ def status_lines(store, run_id, recover=True):
     steps = store.steps(run_id)
     state, current = run_state(store, run_id)
     lines = [f"{run_id}  {run['kind']}  {state}{phase_token(run, marker=True)}"]
+    if state == DELIVERED_BY_HAND_STATE:
+        lines.append("  " + delivered_by_hand_text(delivered_by_hand(store, run)))
     if state == WAITING_STATE:
         lines.append(f"  resumes at {waiting_until(run).astimezone().isoformat(timespec='seconds')} "
                      "(the usage limit resets; no retry is spent)")

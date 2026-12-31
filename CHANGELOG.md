@@ -11,6 +11,59 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 > Read with: `spec/orchestrator_gui.md`, the working specification of the
 > orchestrator web interface whose `R-OG-*` clauses land in this release.
 
+### Fixed (v2.9.10, review of run 804a21a90a58)
+
+- A step stops at 3 identical console refusals whatever the model writes under them, counted per
+  step (`R-OG-95.4`).
+- Usage reads the same everywhere: one reset per window, closed reasons, `Test` reads it, the run
+  page shows it (`R-OG-96`).
+- A run merged by hand shows the merge that brought it in, keeps its waiting commit on a multi-line
+  refusal and counts as completed; a failed release publication stays failed (`R-OG-97.3`).
+- An unknown model is refused before an agent and model change (`R-OG-99.1`).
+
+### Security (v2.9.10, run 804a21a90a58)
+
+- Step reports are redacted before the console commits them; the suggested commit command names
+  step reports only; the delivered-by-hand git children use the hardened launcher (`R-OG-98.3`,
+  `R-OG-97.3`).
+
+### Added (v2.9.10, run 804a21a90a58)
+
+- The `acp-tasks` block is described once, with a literal example (`TASKS_BLOCK_EXAMPLE`) in
+  the `plan` and `plan-review` prompts and in `agents/developer.md` and `agents/team_lead.md`;
+  the parser accepts a bare list or `{"tasks": [...]}` and names both shapes when it refuses
+  (`R-OG-95.1`, `spec/orchestrator_gui.md`, `docs/tasks/v2.9.10.md`).
+- The console runs the plan parser and the coverage check before it accepts a plan review, and
+  the retry prompt carries the exact refusal (`R-OG-95.2`).
+- A run delivered outside the console reads `completed, delivered by hand` (neutral badge) when
+  its waiting commit is an ancestor of the default branch (`R-OG-97`).
+- An uncertain step may change its agent and model with `--acknowledge-uncertain` or the
+  "This step may have partly run" confirmation; the audit row records the acknowledgement
+  (`R-OG-99`).
+- `tools/read_usage.py` and masked usage fixtures under `tests/fixtures/usage/`
+  (`R-OG-96.2`, `R-OG-96.5`).
+- Seven test modules for items 1 to 5 (`tests/test_tasks_block_example.py` and six others).
+- `python -m orchestration usage [--refresh] [--json]` prints one line per client from the one usage
+  function; `tools/shoot.py --scenario v2910` renders the screenshots of items 2, 3 and 5 (phase dev;
+  the formal text `old_spec/acpgen_and_monitor.spec` stays a record, the release authority is
+  `spec/orchestrator_gui.md`).
+
+### Changed (v2.9.10, run 804a21a90a58)
+
+- Usage comes from one function on every page, route and CLI command, as a value or one of the
+  closed one-sentence reasons, with its age, a `stale` marker after a day and the reset date in
+  the operator's time zone; Vibe shows its plan and pay-as-you-go state, Ollama its models,
+  container state and served context (`R-OG-96`, amends `R-OG-89`).
+- A step stops after 3 identical failures, independent of `--max-retries` (`R-OG-95.3`).
+- After a passing `review` or `validate` step the console commits that step's report by explicit
+  path, and an unclean-tree refusal lists the files, the writing step and the commit command
+  (`R-OG-98`).
+- `spec/orchestrator_gui.md` and its French mirror carry the `v2.9.10` first row and sections 95
+  to 99; the lessons R-OG-L10 to L13 are folded in (phase dev; Part A of
+  `old_spec/acpgen_and_monitor.spec` is re-documented at the end of the run, owed).
+- The `acp-tasks` example in the spec is no longer indented inside its list item, so it parses as
+  written; the pin of the pair moved to the commit that carries it (`orchestration/pins.py`).
+
 ### Added (v2.9.9, run 1027f6f3c9ed)
 
 - Attention banner on every polled page when a run's open-question count rises from zero:

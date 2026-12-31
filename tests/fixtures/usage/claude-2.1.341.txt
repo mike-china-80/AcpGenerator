@@ -1,0 +1,5 @@
+source: claude -p /usage
+client version: 2.1.341
+host: linux
+Current session; 52% used; resets 2026-12-31
+Current week (all models); 9% used; resets 2027-01-04

@@ -799,10 +799,20 @@ def run_control(root, request):
                 store.run(run_id)
             except WorkflowError:
                 return {"code": UNKNOWN_RUN, "reason": "Unknown run."}
+            if isinstance(model, str) and model:
+                # `R-OG-99.1`: an unknown model is refused before anything changes.
+                chosen = next((row for row in store.steps(run_id) if row["name"] == step), None)
+                refusal = ""
+                if chosen is not None and chosen["status"] in ("failed", "pending", "uncertain"):
+                    kind = agent or chosen["agent"] or store.run(run_id)["kind"]
+                    refusal = catalogue_refusal(Path(root), {step: (kind, model)})
+                if refusal:
+                    return {"code": DECLINED, "reason": refusal}
             try:
                 with store.lock(run_id):
                     old, new = store.set_step_choice(
-                        run_id, step, agent or None, model or None, actor="web")
+                        run_id, step, agent or None, model or None, actor="web",
+                        acknowledge_uncertain=request.get("acknowledge_uncertain") is True)
             except WorkflowError as exc:
                 return {"code": DECLINED, "reason": str(exc)}
             return {"code": OK, "action": verb, "run": run_id, "step": step,
@@ -2038,7 +2048,13 @@ def ollama_probe(host=OLLAMA_HOST, port=OLLAMA_PORT, timeout=None, now=None, int
     result = None
     if isinstance(version, dict) and isinstance(version.get("version"), str):
         tags = loopback_json(port, "/api/tags", host=host, timeout=wait)
-        result = {"version": version["version"][:64], "models": _probe_models(tags)}
+        running = loopback_json(port, "/api/ps", host=host, timeout=wait)
+        loaded = [
+            {"name": row["name"], "context_length": row["context_length"]}
+            for row in (running or {}).get("models") or []
+            if isinstance(row, dict) and isinstance(row.get("name"), str)
+            and isinstance(row.get("context_length"), int)] if isinstance(running, dict) else []
+        result = {"version": version["version"][:64], "models": _probe_models(tags), "loaded": loaded}
     _PROBE_MEMORY[key] = (clock, result)
     return result
 
@@ -3069,7 +3085,10 @@ def provider_action(root, request, spawn=None, resolve=None, home=None):
         return {"code": NO_VALUE, "reason": missing}
     if verb == "update":
         return start_client_update(root, slug, resolve=resolve, home=home)
-    return test_models(root, slug, spawn=spawn, resolve=resolve, home=home)
+    reply = test_models(root, slug, spawn=spawn, resolve=resolve, home=home)
+    # `R-OG-96.3`: a test reads the usage again too, with its own age.
+    probe_usage(root, {"provider": slug, "confirm": True}, spawn=spawn, home=home, resolve=resolve)
+    return reply
 
 
 #: `R-OG-79.1`: each client's own update command, by provider. The executable is resolved on

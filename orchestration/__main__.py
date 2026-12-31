@@ -295,6 +295,12 @@ def parser():
     transcript.add_argument("--external", choices=("codex", "vibe"), default=None,
                             help="External mode: read an agent transcript the console does not drive.")
     transcript.add_argument("--thread", default=None, help="External mode: session/thread id; omit to list sessions.")
+    usage = commands.add_parser(
+        "usage", help="Show the usage of every agent and provider, from the one function the web page uses "
+                      "(R-OG-96): a value or a one-sentence reason, never an empty line.")
+    usage.add_argument("--refresh", action="store_true",
+                       help="Read every provider's client first (the operator's own request) and store the reading.")
+    usage.add_argument("--json", action="store_true", help="Print the lines as JSON.")
     agents = commands.add_parser("agents", help="Detect, discover, list, and control local agents.")
     agents_sub = agents.add_subparsers(dest="agents_action", required=True)
     detect = agents_sub.add_parser("detect", help="Scan processes and refresh the registry.")
@@ -793,6 +799,10 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
                     if refused and status == "passed":
                         delivery_module.record_reservation(
                             child_workspace, run, step["name"], result)
+                if step["name"] in delivery_module.REPORT_STEPS:
+                    # `R-OG-98`: a read-only step cannot commit its report; the console does,
+                    # on the final verdict, so a `dev` acceptance is covered too.
+                    delivery_module.record_report(child_workspace, run, step["name"], status)
                 return status, result, getattr(agent, "last_questions", [])
             finally:
                 if tracker is not None:
@@ -1045,6 +1055,30 @@ def record_attempt(store, run_id, step, attempt_id, status, result):
     return status, result
 
 
+IDENTICAL_FAILURE_LIMIT = 3
+_VOLATILE_RE = re.compile(
+    r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?"
+    r"|[A-Za-z]:\\[^\s\"']+|(?<![\w.])(?:/[^\s/\"']+){2,}"
+)
+
+
+def normalized_failure(result):
+    """A failure text with paths and timestamps removed, to tell one refusal from another (`R-OG-95.3`).
+
+    A refusal the console itself wrote (the leading ``Error:`` lines of `plan_coverage_errors`)
+    is compared on those lines alone: the model's prose under them is reworded at every attempt
+    and is not part of the verdict.
+    """
+
+    lines = (result or "").splitlines()
+    refusal = []
+    for line in lines:
+        if not line.startswith("Error:"):
+            break
+        refusal.append(line)
+    return " ".join(_VOLATILE_RE.sub("", "\n".join(refusal or lines)).split())
+
+
 def run_steps(store, workspace, args):
     """Drive the run's steps under the interrupt latch; exit 130 on an interrupt."""
 
@@ -1111,8 +1145,27 @@ def _drive_steps(store, workspace, args):
             if getattr(args, "agent", None) or getattr(args, "model", None):
                 # `R-OG-91.1`: the change and its audit row land first, and a refusal
                 # leaves the step and the run exactly as they were.
+                acknowledged = bool(getattr(args, "acknowledge_uncertain", False))
+                chosen = next((row for row in store.steps(run_id) if row["name"] == args.step), None)
+                if chosen is not None and chosen["status"] == "uncertain" and not acknowledged:
+                    # `R-OG-99`: said on stdout, with the flag that lets it through; nothing changes.
+                    print(Store.UNCERTAIN_CHOICE_REFUSAL.format(name=args.step), flush=True)
+                    return 1
+                if args.model and chosen is not None and chosen["status"] in ("failed", "pending", "uncertain"):
+                    # `R-OG-99.1`: an unknown model is refused before anything changes.
+                    from .bridge import catalogue_refusal  # lazy: heavy import
+
+                    kind = args.agent or chosen["agent"] or store.run(run_id)["kind"]
+                    refusal = catalogue_refusal(store.directory, {args.step: (kind, args.model)})
+                    if refusal:
+                        raise WorkflowError(refusal)
                 old, new = store.set_step_choice(
-                    run_id, args.step, args.agent, args.model, actor="cli")
+                    run_id, args.step, args.agent, args.model, actor="cli",
+                    acknowledge_uncertain=acknowledged)
+                if acknowledged and next(
+                        (row["status"] for row in store.steps(run_id) if row["name"] == args.step), "") == "uncertain":
+                    print(f"step {args.step}: this step may have partly run; the change will not undo "
+                          "what it already did (partial effects acknowledged).", flush=True)
                 print(f"step {args.step}: {old[0] or 'none'} · {old[1] or 'none'} -> "
                       f"{new[0] or 'none'} · {new[1] or 'none'} (audited).", flush=True)
                 current_step = next(
@@ -1147,6 +1200,9 @@ def _drive_steps(store, workspace, args):
         # terminal, prompts.
         prompting = getattr(args, "stdin", False) and sys.stdin.isatty()
         retries_used = 0
+        # Counted per step (`R-OG-95.3`): a fix loop passes `implement` between two identical
+        # `review` refusals, and that success says nothing about `review`.
+        failures = {}
         operator_answers = None
         escalated_for = None  # step name that already got its operator escalation
         while True:
@@ -1219,6 +1275,16 @@ def _drive_steps(store, workspace, args):
                 if status in ("failed", "uncertain"):
                     if status == "uncertain" and not getattr(args, "acknowledge_uncertain", False):
                         return 1
+                    # `R-OG-95.3` (L3): the same failure three times in a row is not retried again.
+                    text = normalized_failure(result)
+                    last_text, identical = failures.get(step["name"], (None, 0))
+                    identical = identical + 1 if text == last_text else 1
+                    failures[step["name"]] = (text, identical)
+                    if identical >= IDENTICAL_FAILURE_LIMIT:
+                        stopped = f"stopped after {IDENTICAL_FAILURE_LIMIT} identical failures: {result}"
+                        store.annotate_result(attempt_id, stopped)
+                        print(f"{step['name']}: {stopped}", flush=True)
+                        return 1
                     if questions and not prompting:
                         print_questions(store, run_id, attempt_id, questions)
                         # In dev nothing blocks: the step runs again and decides.
@@ -1278,6 +1344,8 @@ def _drive_steps(store, workspace, args):
                     if questions and prompting:
                         print_questions(store, run_id, attempt_id, questions)
                     return 1
+                if status not in ("failed", "uncertain"):
+                    failures.pop(step["name"], None)
                 if status == "stopped" or args.action == "retry":
                     return 0
 
@@ -1322,7 +1390,7 @@ def _drive_steps(store, workspace, args):
                     except delivery_module.DeliveryError as exc:
                         # `R-OG-83.2`: a failed delivery marks the run, not "completed".
                         # D-12: the stored and printed reason is coded and sanitized.
-                        reason = delivery_module.sanitize_reason(str(exc))
+                        reason = delivery_module.sanitize_reason(str(exc), limit=8000)
                         waiting = delivery_module.default_git(
                             workspace, "rev-parse", "HEAD", check=False).stdout.strip()
                         store.set_delivery_error(
@@ -1362,6 +1430,34 @@ def _delivery_run(workspace):
         return None, None
 
 
+USAGE_CLIENTS = ("claude", "codex", "agy", "vibe", "ollama", "openrouter", "qwen", "kimi")
+
+
+def usage_command(args, workspace):
+    """`usage`: one line per client from `views_json.usage_state`, the function every page calls (`R-OG-96.1`)."""
+
+    from . import bridge
+    from .web import views_json
+
+    root = Path(workspace) / ".acp-orchestrator"
+    if args.refresh:
+        for slug in bridge.PROVIDERS:
+            bridge.probe_usage(root, {"provider": slug, "confirm": True})
+    readings = views_json.usage_readings(root)
+    snapshot = views_json.host_snapshot(root)
+    card = views_json.ollama(snapshot, views_json.measurements(root), bridge.ollama_probe())
+    rows = [views_json.usage_state(name, readings, ollama=card,
+                                   installed=views_json.client_installed(name, snapshot))
+            for name in USAGE_CLIENTS]
+    if args.json:
+        print(json.dumps([{"name": row["name"], "kind": row["kind"], "text": row["text"],
+                           "age": row["age"], "stale": row["stale"]} for row in rows]))
+    else:
+        for row in rows:
+            print(f"{row['name']:<11} {row['text']}")
+    return 0
+
+
 def main(argv=None, workspace=None):
     # UTF-8 at the standard streams, whatever the host locale says (`R-OG-30.1`).
     textsafe.use_utf8_streams()
@@ -1377,6 +1473,8 @@ def main(argv=None, workspace=None):
                 cli.error("--port must be between 0 and 65535.")
             from .web import server as web_server_module
             return web_server_module.main(args, workspace)
+        if args.action == "usage":
+            return usage_command(args, workspace)
         if not (workspace / "AGENTS.md").is_file():
             raise WorkflowError("Run the orchestrator from the AcpGenerator repository root.")
         # v1.17 (§11.2): the phase refusals land before a Store is opened, so a
@@ -1438,7 +1536,7 @@ def main(argv=None, workspace=None):
                 try:
                     delivery_module.deliver(workspace, release=release, push=not args.no_push)
                 except delivery_module.DeliveryError as exc:
-                    reason = delivery_module.sanitize_reason(str(exc))
+                    reason = delivery_module.sanitize_reason(str(exc), limit=8000)
                     waiting = delivery_module.default_git(
                         workspace, "rev-parse", "HEAD", check=False).stdout.strip()
                     if run_id is not None:

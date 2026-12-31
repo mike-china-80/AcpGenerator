@@ -160,7 +160,7 @@ class ScriptContractTests(unittest.TestCase):
         source = script()
         self.assertTrue(reads_on_load(source))
         body = function_body(source, "primeUsage")
-        self.assertIn("renderUsage(slug, reply.reading)", body,
+        self.assertIn("renderUsage(slug, reply.summary)", body,
                       "the card shows the reading when it arrives")
 
     def test_the_click_confirms_and_asks_each_provider_once(self):

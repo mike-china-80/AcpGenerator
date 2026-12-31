@@ -1,0 +1,6 @@
+source: ollama loopback /api/tags and /api/ps
+client version: unknown
+host: linux
+models: qwen3.5:9b, gemma4:12b
+context served: no model loaded
+allowance: none (local models)

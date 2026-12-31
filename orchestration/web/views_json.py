@@ -159,7 +159,7 @@ MEASUREMENTS_FILE = "models.json"
 
 #: What a card says when no reading was recorded (`R-OG-17.3`), and the label the
 #: hub's own measure carries (`R-OG-12.5`).
-NO_READING = "No usage reading recorded for this provider."
+NO_READING = "the source could not be read: no usage reading is recorded yet."
 ESTIMATE_LABEL = "estimate"
 ESTIMATE_SOURCE = "the hub's own measure"
 ESTIMATE_FIELDS = ("tokens_used", "estimate", "runs")
@@ -415,6 +415,19 @@ def run_facts(store, run):
     }
 
 
+def delivery_detail(store, run, state):
+    """`R-OG-85.2` for a failed delivery; `R-OG-97` for one already on the default branch (no retry command)."""
+
+    if state == views.DELIVERY_FAILED_STATE:
+        return views.delivery_failure(run)
+    if state == views.DELIVERED_BY_HAND_STATE:
+        found = views.delivered_by_hand(store, run)
+        failure = views.delivery_failure(run) or {}
+        return {"reason": failure.get("reason"), "commit": found["commit"], "merged_as": found["merged_as"],
+                "branch": found["branch"], "command": None}
+    return None
+
+
 def blocker_text(state, questions, step, delivery=None):
     """What blocks a run, in words (`R-OG-54.2`); ``none`` when nothing does."""
 
@@ -444,7 +457,7 @@ def run_rank(fact):
         return 0
     if fact["state"] in FAILED_STATES:
         return 1
-    return 2 if fact["state"] == "completed" else 0
+    return 2 if fact["state"] in ("completed", views.DELIVERED_BY_HAND_STATE) else 0
 
 
 #: The urgency of a state, most urgent first, for the State column's sort (`R-OG-65.2`).
@@ -533,7 +546,7 @@ def runs_overview(facts):
     return {
         "total": len(facts),
         "active": sum(1 for s in states if s in ACTIVE_STATES),
-        "completed": sum(1 for s in states if s == "completed"),
+        "completed": sum(1 for s in states if s in ("completed", views.DELIVERED_BY_HAND_STATE)),
         "failed": sum(1 for s in states if s in FAILED_STATES),
         "waiting": sum(1 for f in facts if f["questions"] or f["state"] in WAITING_STATES),
         "average_duration": int(sum(done) / len(done)) if done else None,
@@ -753,7 +766,7 @@ def run_detail(store, run_id):
                       .isoformat(timespec="seconds")
                       if state == views.WAITING_STATE else None),
         # `R-OG-85.2`: the masked git message, the waiting commit and the retry command.
-        "delivery": views.delivery_failure(run) if state == views.DELIVERY_FAILED_STATE else None,
+        "delivery": delivery_detail(store, run, state),
         "project": project_label(run),
         "role_pairs": role_pairs(run),
         "current_step": current["name"] if current is not None else None,
@@ -1485,6 +1498,9 @@ def reading_summary(reading, slug):
     if reading is None:
         return {
             "provider": slug,
+            "age": "",
+            "stale": False,
+            "age_text": "",
             "windows": [],
             "notices": [],
             "cli_version": NOT_REPORTED,
@@ -1493,6 +1509,7 @@ def reading_summary(reading, slug):
             "reason": NO_READING,
             "plan": "",
             "payg": "",
+            "plan_line": "",
         }
     from_cli = reading.get("source") == CLI_SOURCE
     windows = []
@@ -1513,13 +1530,18 @@ def reading_summary(reading, slug):
             "exhausted": bool(window.get("exhausted")),
             "refused": mask(window.get("refused") or ""),
         })
+        windows[-1].update(usage_window_fields(windows[-1]))
     notices = [
         mask(line) for line in (reading.get("notices") or [])
         if isinstance(line, str) and line.strip()
     ]
     version = reading.get("cli_version")
-    return {
+    age, stale = usage_age(reading.get("read_at"))
+    summary = {
         "provider": slug,
+        "age": age,
+        "stale": stale,
+        "age_text": (f"stale: read {age}; press Read usage to refresh" if stale else f"read {age}"),
         "windows": windows,
         "notices": notices,
         "cli_version": mask(version) if isinstance(version, str) and version else NOT_REPORTED,
@@ -1527,11 +1549,118 @@ def reading_summary(reading, slug):
         "read_at": mask(reading.get("read_at") or ""),
         # `R-OG-89.1`: never empty - the client's own stored reason, else its first notice,
         # else the sentence that nothing was recorded. A reading with windows needs none.
-        "reason": "" if windows else (
-            mask(reading.get("reason") or "") or (notices[0] if notices else NO_READING)),
+        "reason": "" if windows else closed_reason(
+            mask(reading.get("reason") or "") or (notices[0] if notices else ""), slug),
         "plan": mask(reading.get("plan") or ""),
         "payg": reading.get("payg") if reading.get("payg") in ("on", "off") else "",
     }
+    summary["plan_line"] = usage_line(summary, card=True)
+    return summary
+
+
+def usage_age(read_at, now=None):
+    """``(words, stale)``: how old a reading is, and whether it is older than a day (`R-OG-96.3`)."""
+
+    moment = _usage_moment(read_at)
+    if moment is None:
+        return "at a time the reading did not record", False
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    seconds = max(0, int((now - moment).total_seconds()))
+    if seconds < 45:
+        words = "just now"
+    elif seconds < 3600:
+        words = f"{max(1, round(seconds / 60))} min ago"
+    elif seconds < 86400:
+        words = f"{seconds // 3600} h ago"
+    else:
+        days = seconds // 86400
+        words = f"{days} day{'s' if days != 1 else ''} ago"
+    return words, seconds >= 86400
+
+
+def _usage_moment(stored):
+    if not isinstance(stored, str) or not stored.strip():
+        return None
+    text = stored.strip().replace("Z", "+00:00")
+    try:
+        moment = datetime.datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    return moment if moment.tzinfo else moment.replace(tzinfo=datetime.timezone.utc)
+
+
+def usage_reset_words(window):
+    """``resets <instant>`` in the operator's own time zone, or the CLI's words, or ``""`` (`R-OG-96.3`)."""
+
+    moment = _usage_moment(window.get("reset_at"))
+    if moment is not None:
+        return "resets " + moment.astimezone().strftime("%Y-%m-%d %H:%M %Z").strip()
+    if window.get("reset"):
+        return f"resets {window['reset']}, as the CLI wrote it"
+    return ""
+
+
+def usage_sentence(window):
+    """One window as text: its label and percentage, never a bare figure (`R-OG-96.1`)."""
+
+    name = window["name"]
+    if window.get("exhausted") and window.get("percent") is None:
+        return f"{name} exhausted, refused {window.get('refused') or '-'}"
+    if not window.get("in_range", True):
+        return f"{name}: {window['percent']}% used. Outside 0 to 100, so no gauge is drawn"
+    return f"{name}: {window['percent']}% used"
+
+
+#: The word the stored window uses for a full allowance, and the class a full window is drawn with.
+EXHAUSTED_KEY = "exhausted"
+ESTIMATE_PHRASE = "drawn from exhausted windows"
+FULL_CLASS = "usage exhausted"
+
+
+def usage_window_fields(window):
+    """The words of one window, computed once: ``text``, ``reset_text``, ``limit_text``, ``level``, ``word``."""
+
+    value = 100 if window.get(EXHAUSTED_KEY) else window.get("percent")
+    level, word = usage_level(value) if isinstance(value, int) and not isinstance(value, bool) else ("ok", "")
+    reached = isinstance(value, int) and not isinstance(value, bool) and value >= 100
+    reset = usage_reset_words(window)
+    return {
+        "css": FULL_CLASS if window.get("percent") is None else "usage",
+        "text": usage_sentence(window),
+        "reset_text": reset,
+        "level": level,
+        "word": word,
+        "limit_text": usage_text() if reached else "",
+    }
+
+
+def usage_text():
+    """What the console does when a window is full (`R-OG-96.3`): the usage-limit stop."""
+
+    # The reset is written once, beside the figure (`reset_text`); it is not repeated here.
+    return (
+        "Limit reached. A run that meets this limit stops with the usage-limit notice and resumes "
+        "after the reset (the console's usage-limit stop)."
+    )
+
+
+def usage_line(usage, card=False):
+    """The plan and the pay-as-you-go state of one reading (`R-OG-96.4`).
+
+    ``card`` gives the card's own two sentences (``Plan: Pro. Pay-as-you-go: on``, no final stop);
+    otherwise one clause for the usage sentence (``plan Pro; pay-as-you-go on``).
+    """
+
+    plan = usage.get("plan") or ""
+    payg = usage.get("payg") or ""
+    if usage.get("provider") != "mistral" and not (plan or payg):
+        return ""
+    if card:
+        return (f"Plan: {plan or 'not given by the client'}. "
+                f"Pay-as-you-go: {payg or 'not given by the client'}")
+    parts = [f"plan {plan}" if plan else "the plan was not given by the client",
+             f"pay-as-you-go {payg}" if payg else "pay-as-you-go state not given by the client"]
+    return "; ".join(parts)
 
 
 #: The provider whose stored usage an agent of the launch window shows (`R-OG-36.6`).
@@ -1545,7 +1674,27 @@ AGENT_NAME = {"anthropic": "Claude", "mistral": "Vibe", "openai": "Codex", "goog
 #: Launch page and the Providers page.
 NO_USAGE_REASON = "this client reports no usage"
 NO_USAGE_CLIENTS = {"ollama": NO_USAGE_REASON + ": Ollama runs models on this machine and has no allowance."}
-UNREADABLE_USAGE = "The stored usage reading could not be read."
+UNREADABLE_USAGE = "the source could not be read: the stored usage reading is damaged."
+
+#: `R-OG-96.2`: every reason starts with one of these.
+CLOSED_REASONS = (NO_USAGE_REASON, "not installed", "not signed in", "the source could not be read:", "older than ")
+_SIGNED_OUT_RE = re.compile(r"not signed in|not logged in|sign[ -]?in|log[ -]?in\b|signed out|logged out|unauthori[sz]ed|\b401\b", re.I)
+
+
+def closed_reason(text, provider=""):
+    """A client's or a source's own words as one of the closed reasons (`R-OG-96.2`)."""
+
+    text = (text or "").strip()
+    if not text:
+        return NO_READING
+    if text.startswith(CLOSED_REASONS):
+        return text
+    if "not installed" in text.lower():
+        return f"not installed: {text}"
+    if _SIGNED_OUT_RE.search(text):
+        return f"not signed in: {text}"
+    name = AGENT_NAME.get(provider)
+    return f"the source could not be read: {name + ': ' if name else ''}{text}"
 
 
 def usage_reason(summary):
@@ -1554,36 +1703,109 @@ def usage_reason(summary):
     return (summary.get("reason") if isinstance(summary, dict) else "") or NO_READING
 
 
-def usage_state(name, readings):
-    """What one agent's usage is: a value or a reason, never empty (`R-OG-89.1`).
+def client_installed(name, snapshot=None):
+    """Whether the client of one agent or provider card is on this machine, or ``None`` when it has none."""
+
+    slug = AGENT_PROVIDER.get(name, name)
+    if slug not in PROVIDER_SLUGS:
+        return None
+    installed = _provider_entry(snapshot or {}, slug).get("installed")
+    return installed if isinstance(installed, bool) else bool(detect_cli(slug))
+
+
+def usage_warning_text(value):
+    """The warning beside a window at or above :data:`USAGE_WARNING_PERCENT` (`R-OG-36.6`)."""
+
+    if value is None or value < USAGE_WARNING_PERCENT:
+        return ""
+    return f"Warning: at or above {USAGE_WARNING_PERCENT} percent of this window."
+
+
+ALLOWANCE_WARNING_TEMPLATE = "Warning: {agents} has no allowance left in its current window."
+
+
+def usage_exhausted(name, readings):
+    """Whether the agent's most consumed window is at 100 percent or more (`R-OG-60.1`)."""
+
+    state = usage_state(name, readings)
+    return state["value"] is not None and state["value"] >= 100
+
+
+def usage_state(name, readings, ollama=None, now=None, installed=None):
+    """What one agent's usage is: a value or a reason, never empty (`R-OG-89.1`, `R-OG-96`).
 
     ``name`` is an agent of the launch window (`claude`, `vibe`, `codex`, `agy`, `ollama`) or a
     provider id of the Providers page; ``readings`` maps a provider id to its stored reading.
-    The Launch page and the Providers page both draw their no-window sentence from here, so the
-    two cannot disagree. Returns ``{"name", "provider", "kind", "text", "window", "value"}``
-    where ``kind`` is ``"value"`` (a window was read) or ``"reason"`` (the sentence says why not):
-    a client that reports none, no reading yet, the client's own refusal, or an unreadable file.
+    **Every** place that shows a usage calls this one function (`R-OG-96.1`), so the sentence
+    is the same on the Providers page, the Launch page, the run page, the command line and the
+    JSON routes. It returns ``{"name", "provider", "kind", "text", "window", "value", "age",
+    "stale"}``: ``kind`` is ``"value"`` (a window was read) or ``"reason"`` (the sentence says why
+    not: a client that reports none, no reading yet, the client's own refusal, or an unreadable
+    file). A value carries its percentage, its window, its reset in the operator's zone, the age
+    of the reading (and ``stale`` over a day), and for Vibe the plan and the pay-as-you-go state.
+    ``ollama`` is the Ollama card, for the sentence of the local models (no percent).
     """
 
     provider = AGENT_PROVIDER.get(name) or (name if name in AGENT_NAME else None)
-    state = {"name": name, "provider": provider, "kind": "reason", "text": "", "window": None, "value": None}
+    state = {"name": name, "provider": provider, "kind": "reason", "text": "", "window": None,
+             "value": None, "age": "", "stale": False}
+    stored = (readings or {}).get(provider) if provider else None
+    # A figure this state directory holds is shown (the other system may have read it); with
+    # none, an absent client is the reason.
+    if installed is False and not (isinstance(stored, dict) and stored.get("windows")):
+        state["text"] = "not installed: this client is not on this machine, so there is no usage to read."
+        return state
     if provider is None:
-        state["text"] = NO_USAGE_CLIENTS.get(name, NO_USAGE_REASON + ".")
+        state["text"] = usage_ollama_text(ollama) if (name == "ollama" and ollama) else NO_USAGE_CLIENTS.get(
+            name, NO_USAGE_REASON + ".")
         return state
     reading = (readings or {}).get(provider)
     if reading is not None and not isinstance(reading, dict):
         state["text"] = UNREADABLE_USAGE
         return state
-    summary = reading_summary(reading, provider)
+    summary = reading_summary(reading, provider) or {}
     best = most_consumed_window(summary)
+    tail = []
+    if reading is not None:
+        age, stale = usage_age(summary["read_at"], now)
+        state.update(age=age, stale=stale)
+        tail.append(f"stale: read {age}; press Read usage to refresh" if stale else f"read {age}")
+    plan = usage_line(summary) if provider == "mistral" and reading is not None else ""
     if best is None:
-        state["text"] = usage_reason(summary)
+        reason = usage_reason(summary)
+        moment = _usage_moment(summary.get("read_at"))
+        if state["stale"] and moment is not None:
+            stamp = moment.astimezone().strftime("%Y-%m-%d %H:%M %Z").strip()
+            reason = f"older than {stamp}: the last read gave no value ({reason.rstrip('.')})"
+        state["text"] = " ".join([reason if reason.endswith(".") else reason + ".",
+                                  *([plan + "."] if plan else []),
+                                  *([tail[0][0].upper() + tail[0][1:] + "."] if tail else [])])
         return state
     window, value = best
-    state.update(kind="value", window=window, value=value,
-                 text=f"{window['name']}: {window['percent']}% used" if window["percent"] is not None
-                 else f"{window['name']}: exhausted")
+    window = {**usage_window_fields(window), **window}
+    parts = [window["text"]]
+    if window["reset_text"]:
+        parts.append(window["reset_text"])
+    parts += [part for part in (plan,) if part] + tail
+    text = "; ".join(parts) + "."
+    if window["limit_text"]:
+        text += " " + window["limit_text"]
+    state.update(kind="value", window=window, value=value, text=text)
     return state
+
+
+def usage_ollama_text(card):
+    """The local models, the container and the context actually served: no percent (`R-OG-96.4`)."""
+
+    names = [model["name"] for model in card.get("models") or []]
+    models = (f"{len(names)} local model{'s' if len(names) != 1 else ''} ({', '.join(names[:6])}"
+              + (", ..." if len(names) > 6 else "") + ")") if names else "no local model listed"
+    container = card.get("container") or "no container of the console is recorded"
+    served = card.get("context_served") or []
+    context = ("context served: " + ", ".join(f"{row['name']} {row['context_length']} tokens" for row in served)
+               if served else "context served: no model is loaded, so none is served now")
+    state = "answering" if card.get("enabled") else "not answering"
+    return f"This client has no allowance to read. Ollama is {state}; {models}; container: {container}; {context}."
 
 
 def _installed_local_models():
@@ -1792,9 +2014,7 @@ def providers(snapshot, readings=None, choices=None, catalogues=None):
         # installed", says where the detection looked and how to install it. The
         # snapshot may state the fact; when it states nothing, the detection
         # decides, so a stub installed under `~/.local/bin` is found.
-        installed = entry.get("installed")
-        if not isinstance(installed, bool):
-            installed = bool(detect_cli(slug)) if entry else bool(detect_cli(slug))
+        installed = client_installed(slug, snapshot)
         state = (
             PROVIDER_CONNECTED if connected
             else (PROVIDER_READY if installed else PROVIDER_NOT_INSTALLED)
@@ -1824,6 +2044,7 @@ def providers(snapshot, readings=None, choices=None, catalogues=None):
             ),
             "sign_in": PROVIDER_SIGN_IN.get(slug, ""),
             "usage": usage,
+            "usage_state": usage_state(slug, readings, installed=installed),
             "estimate": estimate(snapshot, slug),
             "catalogue": catalogues.get(slug),
         }
@@ -1952,7 +2173,14 @@ def ollama(snapshot, measured=None, probe=None):
             **_model_activity(record),
         })
     image = mask(entry.get("image") or "") if entry.get("container") else ""
+    loaded = probe.get("loaded") if answering and isinstance(probe.get("loaded"), list) else []
     return {
+        "container": ("the console's own container" + (f" ({image})" if image else "")
+                      if entry.get("container") else ""),
+        "context_served": [
+            {"name": mask(row["name"]), "context_length": row["context_length"]}
+            for row in loaded if isinstance(row, dict) and isinstance(row.get("name"), str)
+            and isinstance(row.get("context_length"), int)],
         "enabled": answering,
         "listed": "reported" if answering else "recorded",
         "reason": "" if answering else OLLAMA_CLOSED_REASON,

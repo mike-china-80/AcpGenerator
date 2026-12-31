@@ -436,6 +436,10 @@ _WINDOWS_PATH_RE = re.compile(r"[A-Za-z]:[\\/](?:[^\s'\"<>|]+)")
 _POSIX_PATH_RE = re.compile(r"(?<![\w:.-])/(?:[\w.-]+/)*[\w.-]+")
 
 
+#: The first words of a failure that happened after the merge was published.
+RELEASE_FAILED_MARK = "release publication failed for "
+
+
 def sanitize_reason(text, limit=500):
     """The coded, sanitized reason a failed delivery stores and prints (decision D-12).
 
@@ -449,7 +453,16 @@ def sanitize_reason(text, limit=500):
     text = _CREDENTIAL_RE.sub("<credential>@", text)
     text = _WINDOWS_PATH_RE.sub("<path>", text)
     text = _POSIX_PATH_RE.sub("<path>", text)
-    return text[:limit]
+    return cut_lines(text, limit)
+
+
+def cut_lines(text, limit):
+    """``text`` within ``limit``; a text of several lines loses whole ones, never half a command."""
+
+    if len(text) <= limit:
+        return text
+    head = text[:limit + 1]
+    return head.rsplit("\n", 1)[0] if "\n" in head else text[:limit]
 
 
 def default_git(workspace, *args, check=True):
@@ -645,6 +658,90 @@ def record_plan(workspace, run, step, status, message, git_fn=None, log=print):
     return relative
 
 
+#: The read-only steps and the report file each one writes (`R-OG-98`, L11).
+REPORT_STEPS = ("review", "validate")
+_RUN_ID_RE = re.compile(r"[0-9a-f]{12}")
+_REPORT_PATH_RE = re.compile(r"docs/plans/run-([0-9a-f]{12})-(review|validate)\.md")
+
+
+def record_report(workspace, run, step, status, git_fn=None, log=print):
+    """Commit the report a read-only step wrote (`R-OG-98`, L11).
+
+    ``review`` and ``validate`` run read-only with git denied, so the report each writes,
+    ``docs/plans/run-<id>-<step>.md``, stays untracked and blocks the delivery. After the step
+    passes, on a ``task/*`` branch, the console commits that one file by explicit path (never
+    ``git add -A``); the run id must be 12 hex digits. Best-effort: a failure is logged, the step
+    is not failed, and the delivery refusal then names the file and the command.
+    """
+
+    if step not in REPORT_STEPS or status != "passed":
+        return None
+    run_id = str(run.get("id") if hasattr(run, "get") else run["id"])
+    if not _RUN_ID_RE.fullmatch(run_id):
+        log(f"{step}: report not committed (the run id is not 12 hex digits)")
+        return None
+    relative = Path("docs") / "plans" / f"run-{run_id}-{step}.md"
+    name = relative.as_posix()
+    path = Path(workspace) / relative
+    if not path.is_file() or path.is_symlink():
+        return None
+    git = git_fn or default_git
+    try:
+        if not current_task_branch(workspace, git):
+            return None
+        # The agent wrote this file: a token or a home path it quoted is not committed.
+        text = path.read_bytes().decode("utf-8", errors="replace")
+        redacted = transcripts.redact_text(text)
+        if redacted != text:
+            path.write_bytes(redacted.encode("utf-8"))
+        git(workspace, "add", "--", name)
+        if git(workspace, "diff", "--cached", "--quiet", "--", name, check=False).returncode:
+            message = ["commit", "-m", f"docs(plan): run {run_id}, {step} report", "--", name]
+            try:
+                git(workspace, *message)
+            except DeliveryError as exc:
+                if "ident" not in str(exc).lower() and "who you are" not in str(exc).lower():
+                    raise
+                # No identity configured (a bare host): the console commits under its own name.
+                git(workspace, "-c", "user.name=AcpGenerator console", "-c", "user.email=console@invalid", *message)
+        log(f"{step}: report {name} committed by the console")
+    except (DeliveryError, OSError) as exc:
+        log(f"{step}: report {name} not committed ({exc}); commit it with: "
+            f"git add -- {name} && git commit -m \"docs(plan): {step} report\" -- {name}")
+        return None
+    return relative
+
+
+_SAFE_PATH_RE = re.compile(r"(?!-)[A-Za-z0-9._/-]+")
+
+
+def unclean_tree_refusal(porcelain):
+    """The delivery refusal for an unclean tree: the files, the step that wrote each, one command.
+
+    The operator pastes the command into a shell, so it names step reports only (their names are
+    fixed: nothing an agent chose reaches the shell). Any other file is listed and left to them.
+    """
+
+    paths = []
+    for line in porcelain.splitlines():
+        if len(line) > 3:
+            path = line[3:].split(" -> ")[-1].strip().strip('"')
+            if path:
+                paths.append(path)
+    lines = ["Uncommitted changes in the worktree; commit them on the task branch first:"]
+    reports = [path for path in paths if _REPORT_PATH_RE.fullmatch(path)]
+    if reports:
+        joined = " ".join(reports)
+        lines.append(f'Commit the step reports with one command: git add -- {joined} && git commit -m "docs: commit step files" -- {joined}')
+    for path in paths:
+        match = _REPORT_PATH_RE.fullmatch(path)
+        shown = path if _SAFE_PATH_RE.fullmatch(path) else repr(path)
+        lines.append(f"  {shown}  ({'written by the ' + match.group(2) + ' step, which runs read-only' if match else 'not a step report'})")
+    if len(reports) < len(paths):
+        lines.append("Review each file that is not a step report, then commit or remove it yourself.")
+    return "\n".join(lines)
+
+
 def record_consultations(workspace, run, step, entries, git_fn=None, log=print):
     """Append the questions a step asked the Project Lead, with the answers, to the run's
     decisions file. ``entries`` is the OUTCOME's ``consulted`` list; anything else is ignored."""
@@ -815,7 +912,9 @@ def deliver(workspace, release=None, push=True, log=print, git_fn=None, branch=N
     if not task.startswith("task/"):
         raise DeliveryError(f"Not on a task branch (current: {task!r}); nothing to deliver.")
     if git(workspace, "status", "--porcelain").stdout.strip():
-        raise DeliveryError("Uncommitted changes in the worktree; commit them on the task branch first.")
+        # List every untracked file, not the folder that holds them (`R-OG-98`).
+        raise DeliveryError(unclean_tree_refusal(
+            git(workspace, "status", "--porcelain", "--untracked-files=all").stdout))
 
     # Resolve before touching the repository: a resolution failure must change
     # nothing at all, so no fetch and no worktree have happened yet.
@@ -857,14 +956,19 @@ def deliver(workspace, release=None, push=True, log=print, git_fn=None, branch=N
     if release:
         if not re.fullmatch(r"v\d+\.\d+\.\d+", release):
             raise DeliveryError(f"Invalid release version: {release!r} (expected vX.Y.Z).")
-        for ref in (f"refs/heads/{release}", f"refs/tags/{release}"):
-            if git(workspace, "rev-parse", "--verify", ref, check=False).returncode == 0:
-                raise DeliveryError(f"{ref} already exists locally; refusing to overwrite it.")
-        git(workspace, "branch", release, delivered)
-        git(workspace, "tag", "-a", release, delivered, "-m", f"Release {release}")
-        if push:
-            git(workspace, "push", "origin", f"refs/heads/{release}")
-            git(workspace, "push", "origin", f"refs/tags/{release}")
+        # The merge is already published here: a failure below is marked, so that the run is
+        # not read as "delivered by hand" while its release is missing (`R-OG-97.2`).
+        try:
+            for ref in (f"refs/heads/{release}", f"refs/tags/{release}"):
+                if git(workspace, "rev-parse", "--verify", ref, check=False).returncode == 0:
+                    raise DeliveryError(f"{ref} already exists locally; refusing to overwrite it.")
+            git(workspace, "branch", release, delivered)
+            git(workspace, "tag", "-a", release, delivered, "-m", f"Release {release}")
+            if push:
+                git(workspace, "push", "origin", f"refs/heads/{release}")
+                git(workspace, "push", "origin", f"refs/tags/{release}")
+        except DeliveryError as exc:
+            raise DeliveryError(f"{RELEASE_FAILED_MARK}{release}: {exc}")
         log(f"delivery: release {release} created at {delivered[:8]} (branch + annotated tag)")
 
     log(f"delivery: {task} delivered to {integration} ({delivered[:8]})")

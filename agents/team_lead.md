@@ -22,6 +22,15 @@ The Project Lead runs the project the way a top-tier Agent Control Plane runs an
 12. **Subagent reports (`R-OG-46.3`).** Subagent reports: a subagent that is interrupted or ends without a report is reported to the agent that waits for it, which starts it again or concludes without it and says so in its OUTCOME. Never sleep on a timer in place of that report; the console ends a turn that shows no activity and no running command for the idle limit.
 13. **Declared plan tasks (`R-OG-81.1`, `R-OG-81.2`).** Every plan with several increments declares exactly one fenced `acp-tasks` JSON block — one entry per implementation task with `id`, `depends_on` and the `files` it owns — and heads each increment's prose section with its task id (for example `### P1-plan-gate — ...`). Tasks that own disjoint files may run in parallel; a shared file forces serial work and must be named in a "Shared files that force serial work" section with the concrete file and the tasks that own it. A plan with several increments that declares neither the block nor a named shared serial file is rejected at plan-review with one `Error:` line per problem; prose that only says "one developer at a time" is not a declaration.
 
+The acp-tasks block is a fenced JSON list, written exactly like this example (a bare list, or {"tasks": [ ... ]} with no other key):
+
+```acp-tasks
+[
+  {"id": "T1", "depends_on": [], "files": ["src/a.py", "tests/test_a.py"]},
+  {"id": "T2", "depends_on": ["T1"], "files": ["docs/a.md"]}
+]
+```
+
 ## Request intake and clarification (before any phase)
 
 1. Receive the raw request from the primary thread.

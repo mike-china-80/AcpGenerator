@@ -1,0 +1,5 @@
+source: codex app-server account/rateLimits/read
+client version: 0.177.4
+host: linux
+primary; 0% used; window 43200 min; resets 2027-01-30
+plan free

@@ -1,0 +1,4 @@
+source: the console's usage reader (vibe)
+client version: 3.2.9
+host: linux
+not run: not signed in

@@ -52,6 +52,10 @@ class Home(unittest.TestCase):
         self.home = Path(directory.name) / "home"
         self.root = Path(directory.name) / "state"
         self.root.mkdir(parents=True)
+        # Test reads the usage too (`R-OG-96.3`); these tests are about the models.
+        patcher = mock.patch.object(bridge, "probe_usage")
+        self.usage_read = patcher.start()
+        self.addCleanup(patcher.stop)
 
     def cache(self, version):
         path = self.home.joinpath(*bridge.AGENT_MODEL_FILES["vibe"])
@@ -92,6 +96,11 @@ class TestReadsAndStores(Home):
         reply = self.ask("anthropic", spawn=spawn)
         self.assertEqual((reply["code"], reply["count"]), (bridge.OK, 2), reply)
         self.assertNotIn("models", spawn.calls[0][1:])
+
+    def test_a_test_reads_the_usage_again_too(self):
+        self.cache("3_2_9")
+        self.ask("mistral")
+        self.assertEqual(self.usage_read.call_args.args[1], {"provider": "mistral", "confirm": True})
 
     def test_codex_is_read_from_its_cache(self):
         path = self.home.joinpath(*bridge.AGENT_MODEL_FILES["codex"])
@@ -207,7 +216,7 @@ class CardPlanTests(Home):
         self.assertIn("Plan: Vibe Pro. Pay-as-you-go: off.", page)
 
     def test_what_the_server_does_not_report_says_so(self):
-        self.assertIn("Plan: not reported. Pay-as-you-go: not reported.", self.card("3_2_2"))
+        self.assertIn("Plan: not given by the client. Pay-as-you-go: not given by the client.", self.card("3_2_2"))
 
 
 if __name__ == "__main__":

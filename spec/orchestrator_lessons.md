@@ -117,6 +117,8 @@ delivery ends, how a request is traced, and how the GUI explains a run.
 
 ## L10. A delivery done outside the console is recorded (R-OG-L10)
 
+*Folded into the working specification in v2.9.10: R-OG-97.1 and R-OG-97.2 (`spec/orchestrator_gui.md`, section 97).*
+
 - R-OG-L10.1 When `python -m orchestration deliver` (or any other path) completes the
   delivery of a run's branch, the run SHALL leave the state "completed, delivery failed"
   and clear its delivery error, so that the list and the run page never say a delivery
@@ -127,6 +129,8 @@ delivery ends, how a request is traced, and how the GUI explains a run.
   commit; one whose commit is not merged keeps the failure and its retry command.
 
 ## L11. A read-only step never leaves the delivery blocked (R-OG-L11)
+
+*Folded into the working specification in v2.9.10: R-OG-98.1 and R-OG-98.2 (`spec/orchestrator_gui.md`, section 98).*
 
 - R-OG-L11.1 The report files that the `review` and `validate` steps write under
   `docs/plans/` (run-`<id>`-review.md, run-`<id>`-validate.md) SHALL be committed on the
@@ -140,6 +144,8 @@ delivery ends, how a request is traced, and how the GUI explains a run.
 
 ## L12. The task block is described once, with an example (R-OG-L12)
 
+*Folded into the working specification in v2.9.10: R-OG-95.1 to R-OG-95.3 (`spec/orchestrator_gui.md`, section 95).*
+
 - R-OG-L12.1 Every place that tells a model to write the `acp-tasks` block (the plan and
   plan-review prompts, `agents/developer.md`, `agents/team_lead.md`) SHALL carry one
   literal example of it, from a single constant, and the specification SHALL say what
@@ -152,6 +158,8 @@ delivery ends, how a request is traced, and how the GUI explains a run.
   model that keeps writing the wrong shape gets one refusal text and stops at 3.
 
 ## L13. Usage is a value or a reason, from one function, everywhere (R-OG-L13)
+
+*Folded into the working specification in v2.9.10: R-OG-96.1 to R-OG-96.5 (`spec/orchestrator_gui.md`, section 96).*
 
 - R-OG-L13.1 Every place that shows or reads a usage (the Providers page and its
   details, the Launch page, the header, the Runs list, the run page, the Ollama page, the

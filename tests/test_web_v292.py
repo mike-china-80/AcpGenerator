@@ -644,8 +644,9 @@ class UsageAndProvidersTests(unittest.TestCase):
                 else:
                     self.assertNotIn("usage-level", line)
         # The poll script draws the same thresholds and words.
-        for fragment in ('percent >= 95 ? "critical"', '"exhausted"', '"almost exhausted"',
-                         '"high usage"', 'percent >= 80 ? "high"'):
+        # v2.9.10 (R-OG-96.1): the script no longer words a usage; it draws the level and the word
+        # the server's one function sent with each window.
+        for fragment in ('win.level', 'win.word', 'win.text'):
             self.assertIn(fragment, self.JS)
 
     def test_the_levels_have_their_own_colours(self):

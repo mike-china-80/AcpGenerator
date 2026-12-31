@@ -808,6 +808,7 @@ details.card > summary {
 }
 
 [data-status="completed"]::before,
+[data-status="completed, delivered by hand"]::before,
 [data-status="passed"]::before {
   border-color: var(--ok);
   background: var(--ok);

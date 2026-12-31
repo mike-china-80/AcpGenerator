@@ -64,13 +64,45 @@ class StoreTests(Base):
         self.assertEqual(first["action"], "control:choose")
         self.assertIn("implement vibe/mistral-5-0-nano -> claude/claude-sonnet-5-5", first["outcome"])
 
-    def test_a_running_passed_or_uncertain_step_is_refused_and_nothing_changes(self):
-        for state in ("running", "passed", "uncertain"):
+    def test_a_running_or_passed_step_is_refused_and_nothing_changes(self):
+        for state in ("running", "passed"):
             self.status("implement", state)
             with self.assertRaises(WorkflowError) as caught:
                 self.store.set_step_choice(self.run_id, "implement", "claude", "x")
             self.assertIn("implement", str(caught.exception))
             self.assertEqual(self.pair("implement"), ("vibe", "mistral-5-0-nano"), state)
+        self.assertEqual(self.audit_rows(), [])
+
+    def test_an_uncertain_step_is_refused_without_the_acknowledgement_and_nothing_changes(self):
+        """R-OG-99 inverts the v2.9.7 refusal: only the acknowledgement lifts it."""
+
+        self.status("implement", "uncertain")
+        with self.assertRaises(WorkflowError) as caught:
+            self.store.set_step_choice(self.run_id, "implement", "claude", "x")
+        self.assertIn("--acknowledge-uncertain", str(caught.exception))
+        self.assertEqual(self.pair("implement"), ("vibe", "mistral-5-0-nano"))
+        self.assertEqual(self.audit_rows(), [])
+
+    def test_an_uncertain_step_changes_with_the_acknowledgement_and_the_audit_records_it(self):
+        self.status("implement", "uncertain")
+        old, new = self.store.set_step_choice(
+            self.run_id, "implement", "claude", "claude-sonnet-5-5", acknowledge_uncertain=True)
+        self.assertEqual((old, new), (("vibe", "mistral-5-0-nano"), ("claude", "claude-sonnet-5-5")))
+        self.assertEqual(self.pair("implement"), new)
+        outcome = self.audit_rows()[0]["outcome"]
+        self.assertIn("implement vibe/mistral-5-0-nano -> claude/claude-sonnet-5-5", outcome)
+        self.assertIn("acknowledged partial effects", outcome)
+
+    def test_the_acknowledgement_does_not_lift_the_other_refusals(self):
+        for state in ("running", "passed"):
+            self.status("implement", state)
+            with self.assertRaises(WorkflowError, msg=state):
+                self.store.set_step_choice(self.run_id, "implement", "claude", "x", acknowledge_uncertain=True)
+        self.status("implement", "uncertain")
+        with self.assertRaises(WorkflowError):
+            self.store.set_step_choice(self.run_id, "implement", "nope", "x", acknowledge_uncertain=True)
+        with self.assertRaises(WorkflowError):
+            self.store.set_step_choice(self.run_id, "implement", None, "bad model;rm", acknowledge_uncertain=True)
         self.assertEqual(self.audit_rows(), [])
 
     def test_a_live_attempt_blocks_the_change_even_if_the_step_reads_failed(self):
