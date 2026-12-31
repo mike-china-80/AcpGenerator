@@ -120,6 +120,7 @@ window picks an agent and a model per step (R-OG-20).
 
 | Version | Date | Change |
 | --- | --- | --- |
+| `v2.9.10` | 2026-12-31 | The request of release v2.9.10: the `acp-tasks` block is described once with a literal example, the plan-review gate runs the parser and a step stops after 3 identical failures (R-OG-95, amends R-OG-81), usage comes from one function with a value or a closed reason everywhere (R-OG-96, amends R-OG-89), a delivery done by hand is recorded (R-OG-97, amends R-OG-85), a read-only step never blocks the delivery (R-OG-98, amends R-OG-83), and an uncertain step may change its model with acknowledgement (R-OG-99, amends R-OG-91.2). |
 | `v2.9.9` | 2026-12-31 | The request of release v2.9.9: Vibe's usage is read from its own CLI's `/usage` in the measured non-interactive form first, with the app server's `account/read` as the in-source fallback, and the no-reading sentence no longer blames the CLI when it carries `/usage` (amends R-OG-52.3, R-OG-89.1), the polled pages carry an attention banner when a run's open-question count rises from zero (R-OG-92), and a per-event Alerts card sets screen and sound for each of four events (R-OG-93); the WaveMascot-fork mascot personas and remote Telegram-style actions are deliberately not ported (R-OG-94). |
 | `v2.9.8` | 2026-12-28 | The request of release v2.9.8: the delivery git child gets the Windows variables git needs and a run whose delivery failed reads `completed, delivery failed` (R-OG-85), Play replays the whole run in the 3D view (R-OG-86), a step page paginates its transcripts on the server (R-OG-87), the console is proven on another git project (R-OG-88), usage is never shown empty (R-OG-89), a plan never gives a task a file the console does not merge (R-OG-90), and the agent and model of a step that has not run can be changed by an audited command (R-OG-91). Amends R-OG-20.3, 29.2, 52, 57, 63.4, 69, 81 and 83. |
 | `v2.9.7` | 2026-12-28 | The request of release v2.9.7: the plan declares its tasks in an `acp-tasks` block and plan-review rejects a multi-increment plan that declares neither a block nor the shared serial file (R-OG-81), a helper delegation is labelled `helper (<type>)` instead of `unidentified` (R-OG-82), a failed delivery marks the run `delivery failed` and prints the retry command and waiting commit (R-OG-83), and the 3D view is a real WebGL2 scene with the SVG view as fallback (R-OG-84). Amends R-OG-19.4, 23.1, 29.2, 57, 63.4, 64.1, 68, 76 and 77. |
@@ -2784,3 +2785,123 @@ styles and Telegram-style remote Allow/Deny; both are declined. New in v2.9.9.
 - R-OG-94.2 No remote Allow/Deny action SHALL be added: non-loopback egress stays refused
   (`REFUSAL_EGRESS`) and the hub stays GET/HEAD-only (R-OG-10.7, R-OG-6.2). *Check:* the route
   table holds no new mutating hub row and the egress refusal is unchanged.
+
+### 95. The acp-tasks block is described once, with a literal example (R-OG-95)
+
+Source: request of release v2.9.10, item 1 (lessons R-OG-L12, R-OG-L3). Run e3e23116f488 failed
+`plan-review` 24 times with "the acp-tasks block must be a non-empty JSON list": two models wrote
+`{"tasks": [...]}` and were never told why it was refused, because no instruction a model reads
+carries an example. This section amends R-OG-81. New in v2.9.10.
+
+- R-OG-95.1 The parser SHALL accept the `acp-tasks` block as a bare JSON list of task objects, or as
+  an object with the single key `tasks` holding that list, and SHALL refuse any other key, naming
+  both accepted shapes. Every place that tells a model to write the block (the `plan` and
+  `plan-review` prompts, `agents/developer.md`, `agents/team_lead.md`) SHALL carry this literal
+  example, from one shared constant (`TASKS_BLOCK_EXAMPLE`):
+
+  ```acp-tasks
+  [
+    {"id": "T1", "depends_on": [], "files": ["src/a.py", "tests/test_a.py"]},
+    {"id": "T2", "depends_on": ["T1"], "files": ["docs/a.md"]}
+  ]
+  ```
+
+  *Check:* a test fails if any of those places lacks the example, if the example differs from this
+  block, or if `parse_tasks` does not read it back as two tasks; `{"tasks": [...], "x": 1}` is
+  refused.
+- R-OG-95.2 The `plan-review` prompt SHALL tell the reviewer that the console's parser verdict
+  decides and that the reviewer SHALL NOT claim the plan "validated" on its own word. The console
+  SHALL run `parse_tasks` and `validate_plan_coverage` on the plan before it accepts the review's
+  result, and SHALL put the exact refusal in front of the model on the retry. *Check:* a stub
+  review that writes the wrong shape is refused with the parser's text, and the retry prompt
+  carries that text.
+- R-OG-95.3 A step SHALL stop after 3 identical failures (the normalized result text, with paths and
+  timestamps removed), with `stopped after 3 identical failures: <quoted result>`; a different text
+  resets the count, and the stop is independent of `--max-retries`. *Check:* a stub model that keeps
+  writing the wrong shape gets one refusal text, retries at 1 and 2, and stops at 3, never 24; a
+  different failure resets the count.
+
+### 96. Usage comes from one function, everywhere (R-OG-96)
+
+Source: request of release v2.9.10, item 2 (lesson R-OG-L13). "vibe usage not reported", an empty or
+contradictory usage on Providers and Launch, and codex "100% used" with an uncheckable reset date
+survived v2.9.8. This section amends R-OG-89. New in v2.9.10.
+
+- R-OG-96.1 Every place that shows or reads a usage SHALL call the one usage function
+  (`views_json.usage_state` or its successor): the Providers page (card and details), the Launch
+  page, the Ollama page, the run page, the JSON routes and the CLI (`python -m orchestration
+  usage`). A place that shows no usage (the header, the Runs list, the Map, Consult, where the
+  code shows none) SHALL say so in the task note rather than format one. *Check:* a static scan of
+  `orchestration/**/*.py` and `web/assets/app.js` fails when a place formats a usage itself (the
+  function and the token-usage code of `transcripts.py` are the allowlist); a planted place reddens
+  it; one served-page or CLI test per place.
+- R-OG-96.2 A reading SHALL be a value (used percent, window, reset date, plan name, pay-as-you-go
+  state) or one of the closed reasons, each one sentence: `this client reports no usage`,
+  `not installed`, `not signed in`, `the source could not be read: <which, why>`,
+  `older than <time>`; never an empty line and never `not reported` alone. *Check:* fixtures of each
+  of claude, codex, agy, vibe and ollama (and the cards of openrouter, qwen and kimi) in each state
+  (reported, none, signed out, unreadable, stale), read on this machine under
+  `tests/fixtures/usage/<client>-<version>.txt` with the source and client version, or
+  `not run: <reason>`; no figure is invented.
+- R-OG-96.3 Every reading SHALL show its age and refresh on Test and on "Read usage"; a reading older
+  than a day SHALL say `stale`. A value that exhausts a window SHALL show the reset date in the
+  operator's time zone and what the console does about it (the usage-limit stop, R-OG-37, R-OG-38).
+  *Check:* a stale age, a reset date in a non-UTC zone and the 100% case each read the stated text
+  on the served page; a screenshot of Providers, Launch and the run page is read.
+- R-OG-96.4 Vibe SHALL show its plan name and pay-as-you-go state beside `Authentication api_key`
+  when both are true; Ollama SHALL show its local models, the container state and the context
+  actually served, not a percent. *Check:* the Vibe fixture reads `plan` and `pay-as-you-go`; the
+  Ollama fixture reads the models and the served context.
+- R-OG-96.5 A fixture SHALL hold no account id, email, organisation, token, absolute home path,
+  session id, exact timestamp or reset identifier; the masking writer is an allowlist. *Check:* a
+  scan of `tests/fixtures/usage/` for each of those fails on a planted leak.
+
+### 97. A delivery done by hand is recorded (R-OG-97)
+
+Source: request of release v2.9.10, item 3 (lesson R-OG-L10). Run 1027f6f3c9ed (v2.9.9) was merged
+and tagged by hand and still read "delivery failed". This section amends R-OG-85. New in v2.9.10.
+
+- R-OG-97.1 A delivery completed by `deliver` or any other path SHALL clear `completed, delivery
+  failed` and its delivery error. *Check:* a seeded failed run, delivered through a stub, no longer
+  reads failed in the list, on the run page, in the CLI or in the JSON route.
+- R-OG-97.2 A run in `delivery failed` whose waiting commit is an ancestor of the default branch
+  SHALL read `completed, delivered by hand`, with the detail `merged as <short sha> outside the
+  console`, in a neutral (not red) badge; the console SHALL decide it with `git merge-base
+  --is-ancestor` on the repository, never from a value the run supplies. A run whose commit is not
+  merged, or whose commit is missing, keeps the failure and its retry command. *Check:* a real
+  temporary git repository with merged, not-merged and missing-commit cases; a run-supplied value
+  is ignored; a screenshot of the list and of the run page is read.
+
+### 98. A read-only step never blocks the delivery (R-OG-98)
+
+Source: request of release v2.9.10, item 4 (lesson R-OG-L11). Delivery of run 1027f6f3c9ed was
+refused for `docs/plans/run-<id>-review.md` and `-validate.md`, untracked because those steps run
+read-only with git denied. This section amends R-OG-83. New in v2.9.10.
+
+- R-OG-98.1 After a `review` or `validate` step passes, the console SHALL commit that step's report
+  file on the task branch, by an explicit path (the run id validated as hexadecimal; no
+  `git add -A`), so that the tree is clean and the delivery does not fail for it. *Check:* a stub
+  review step that writes its report and cannot commit leaves a clean tree and a delivery that
+  succeeds; only the report files are committed.
+- R-OG-98.2 When the tree is still unclean at delivery, the refusal SHALL list the files, name the
+  step that wrote each and give the one command that commits them. *Check:* a seeded unclean tree
+  prints the files, the steps and the command.
+
+### 99. An uncertain step may change its model, with acknowledgement (R-OG-99)
+
+Source: request of release v2.9.10, item 5. To move run e3e23116f488 from mistral to sonnet the
+operator had to mark the whole run failed, because `retry --agent --model` refuses an uncertain
+step. This section amends R-OG-91.2. New in v2.9.10.
+
+- R-OG-99.1 The agent and model of an uncertain step SHALL be changeable through the same audited
+  command and the same page action as R-OG-91.1, provided the operator acknowledges partial effects:
+  the CLI requires `--acknowledge-uncertain`, and the page confirmation is titled `This step may
+  have partly run`, says that files or commits may already exist and are not undone, and enables its
+  confirm button only once `I accept partial effects` is checked, with Cancel as the default focus.
+  The audit row SHALL record the acknowledgement; the console SHALL NOT acknowledge on the
+  operator's behalf, and SHALL refuse an unknown model or a step that is not uncertain. *Check:* an
+  uncertain step without the flag is refused and nothing changes; with it the pair changes and one
+  audit row holds both pairs and the acknowledgement; a screenshot of the confirmation is read.
+- R-OG-99.2 R-OG-91.2 otherwise stands: a running step, a passed step, and a step with a live
+  attempt SHALL be refused with a clear reason that changes nothing. *Check:* each state is allowed
+  or refused as stated.
