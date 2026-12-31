@@ -27,3 +27,14 @@
   Answer: Auto-resolved per team_lead rule 6 with determining rules cited (REFUSAL_EGRESS bridge.py:203, R-OG-10.7, R-OG-6.2; persona = theme picker per rule 3 UX/UI endorsement); recorded as auto, not posed — confirmed by the plan-review subagent.
 - Question: Any unresolved material decision or required-role gap that should make this plan-review fail?
   Answer: No. In dev (rule 10) nothing blocks: dba_dwh_specialist recorded no-impact (no schema/pipeline change); the measured vibe /usage form and the ITSO §1 vuln-intel are recorded as reservations with owners (T1 first act; integration review), not operator questions.
+
+## Questions to the Project Lead: plan-review
+
+- Question: Does the draft plan pass R-OG-81.2 (one acp-tasks block, task-headed increments, named shared serial files) and are the Reconnaissance claims accurate?
+  Answer: Yes — team_lead subagent verdict: approve with no required edits; all structural checks PASS, every Reconnaissance line reference verified against the tree (LAUNCH_ENV_KEYS confirmed at bridge.py:222), blobs and pins match.
+- Question: Do the ux_analyst and ui_designer contributions match the task scope?
+  Answer: Yes — both limbs (fork-inspired banner/Alerts card and the Vibe /usage sentence) carry matching UX/UI contributions; no user-facing work lacks one and no internal-only work carries one; dba_dwh_specialist correctly recorded no-impact.
+- Question: Should the Telegram/remote-actions and mascot-persona declines be posed to the operator or auto-resolved?
+  Answer: Auto-resolved per team_lead rule 6 with determining rules cited (REFUSAL_EGRESS bridge.py:203, R-OG-10.7, R-OG-6.2; persona = theme picker per rule 3 UX/UI endorsement); recorded as auto, not posed — confirmed by the plan-review subagent.
+- Question: Any unresolved material decision or required-role gap that should make this plan-review fail?
+  Answer: No. In dev (rule 10) nothing blocks: dba_dwh_specialist recorded no-impact (no schema/pipeline change); the measured vibe /usage form and the ITSO §1 vuln-intel are recorded as reservations with owners (T1 first act; integration review), not operator questions.
