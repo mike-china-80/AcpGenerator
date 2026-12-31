@@ -35,16 +35,16 @@ MIRROR_PATH = Path("spec") / "orchestrator_gui.fr.md"
 LEGACY_AUTHORITY_PATH = Path("old_spec") / "acpgen_and_monitor.spec"
 
 # The commit that carries the pinned pair (v2.9.10, R-OG-95 to R-OG-99 and the review clauses).
-PINNED_COMMIT = "95cf107cccf355e7cc0325289311cea358e7d7d5"
+PINNED_COMMIT = "a5c3bb3e977e92f99668b7c1c392a4e19183ce10"
 #: The pins of the pair, keyed by the file name: ``(sha256, line count)``.
 PINS = {
     "orchestrator_gui.md": (
-        "c0c7801e0d2964ec51be711065e65b61433644b952eb133bf4b616ee21daaf8f",
-        2924,
+        "d09b67db4994179e7303845f46e7f0b7568d6774a23227b57972f632034bbd03",
+        2927,
     ),
     "orchestrator_gui.fr.md": (
-        "a332293fa1f19d1e13fdc8ffbf1dfa6a2d0b4874b3f17374808709165c57de55",
-        3029,
+        "0edf375075a4f855057b1e7b1d5c0b5e62d51fec0e3fb31a7452e4300eceb964",
+        3032,
     ),
 }
 PINNED = "pinned"
