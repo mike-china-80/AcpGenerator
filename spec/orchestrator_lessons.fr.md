@@ -150,6 +150,37 @@ requête se retrace, et comment le GUI explique un run.
   fichiers, dire quelle étape a écrit chacun, et proposer l'unique commande qui les
   commite. *Check :* un arbre sale semé affiche les fichiers et la commande.
 
+## L12. Le bloc de tâches est décrit une fois, avec un exemple (R-OG-L12)
+
+- R-OG-L12.1 Tout endroit qui dit à un modèle d'écrire le bloc `acp-tasks` (les prompts
+  du plan et du plan-review, `agents/developer.md`, `agents/team_lead.md`) DOIT porter un
+  exemple littéral, issu d'une constante unique, et la spécification DOIT dire ce que
+  l'analyseur accepte : une liste JSON nue d'objets tâche, ou `{"tasks": [ ... ]}` sans
+  autre clé. *Check :* un test échoue si un endroit n'a pas l'exemple ou si l'exemple ne
+  s'analyse pas.
+- R-OG-L12.2 La console DOIT lancer l'analyseur et la vérification de couverture sur le
+  plan avant d'accepter le résultat d'un plan-review, et le refus exact DOIT être placé
+  devant le modèle à la reprise. Après 3 échecs identiques, l'étape DOIT s'arrêter
+  (R-OG-L3.1). *Check :* un modèle factice qui écrit toujours la mauvaise forme reçoit un
+  texte de refus et s'arrête à 3.
+
+## L13. L'usage est une valeur ou une raison, d'une seule fonction, partout (R-OG-L13)
+
+- R-OG-L13.1 Tout endroit qui montre ou lit un usage (la page Providers et ses détails,
+  la page Launch, l'en-tête, la liste des runs, la page du run, la page Ollama, la
+  carte, Consult, les routes JSON et la CLI) DOIT appeler l'unique fonction d'usage.
+  *Check :* un balayage du code échoue quand un endroit met un usage en forme lui-même.
+- R-OG-L13.2 Pour chacun de claude, codex, agy, vibe et ollama, la console DOIT lire la
+  source propre du client sur la machine, enregistrer la source et la version du client,
+  et renvoyer une valeur (pourcentage utilisé, fenêtre, date de remise à zéro, nom du
+  plan, état du pay-as-you-go) ou une raison en une phrase (« this client reports no
+  usage », « not installed », « not signed in », « the source could not be read: <quelle,
+  pourquoi> », « older than <durée> »), jamais une ligne vide. *Check :* des fixtures de
+  chaque client dans chaque état ; un test de page servie par endroit.
+- R-OG-L13.3 Chaque lecture DOIT montrer son âge et se rafraîchir sur Test et sur « Read
+  usage » ; une lecture de plus d'un jour DOIT le dire ; une fenêtre épuisée DOIT montrer
+  la date de remise à zéro dans le fuseau de l'opérateur et ce que la console en fait.
+
 ## Acceptation de la version
 
 Chaque leçon est livrée ou expliquée avec sa clause ; la section « Lessons learned » de

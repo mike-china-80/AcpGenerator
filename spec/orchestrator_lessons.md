@@ -138,6 +138,35 @@ delivery ends, how a request is traced, and how the GUI explains a run.
   files, say which step wrote each, and offer the one command that commits them. *Check:*
   a seeded unclean tree prints the files and the command.
 
+## L12. The task block is described once, with an example (R-OG-L12)
+
+- R-OG-L12.1 Every place that tells a model to write the `acp-tasks` block (the plan and
+  plan-review prompts, `agents/developer.md`, `agents/team_lead.md`) SHALL carry one
+  literal example of it, from a single constant, and the specification SHALL say what
+  the parser accepts: a bare JSON list of task objects, or `{"tasks": [ ... ]}` with no
+  other key. *Check:* a test fails if a place lacks the example or the example does not
+  parse.
+- R-OG-L12.2 The console SHALL run the parser and the coverage check on the plan before
+  accepting a plan-review result, and the exact refusal SHALL be put before the model on
+  the retry. After 3 identical failures the step SHALL stop (R-OG-L3.1). *Check:* a stub
+  model that keeps writing the wrong shape gets one refusal text and stops at 3.
+
+## L13. Usage is a value or a reason, from one function, everywhere (R-OG-L13)
+
+- R-OG-L13.1 Every place that shows or reads a usage (the Providers page and its
+  details, the Launch page, the header, the Runs list, the run page, the Ollama page, the
+  Map, Consult, the JSON routes and the CLI) SHALL call the one usage function. *Check:*
+  a scan of the code fails when a place formats a usage itself.
+- R-OG-L13.2 For each of claude, codex, agy, vibe and ollama the console SHALL read the
+  client's own source on the machine, record the source and the client version, and
+  return a value (used percent, window, reset date, plan name, pay-as-you-go state) or a
+  one-sentence reason ("this client reports no usage", "not installed", "not signed in",
+  "the source could not be read: <which, why>", "older than <time>"), never an empty
+  line. *Check:* fixtures of each client in each state; a served-page test per place.
+- R-OG-L13.3 Every reading SHALL show its age and refresh on Test and on "Read usage"; a
+  reading older than a day SHALL say so; an exhausted window SHALL show the reset date in
+  the operator's time zone and what the console does about it.
+
 ## Acceptance of the release
 
 Each lesson is delivered or explained with its clause; the section "Lessons learned" of
