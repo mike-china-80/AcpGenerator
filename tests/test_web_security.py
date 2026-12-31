@@ -144,6 +144,7 @@ class RouteShapeTests(unittest.TestCase):
         self.assertEqual(
             mutating,
             [
+                "/api/alerts",
                 "/api/catalogue/{id}/action",
                 "/api/consult",
                 "/api/flows",
@@ -155,7 +156,7 @@ class RouteShapeTests(unittest.TestCase):
                 "/api/transcripts/rotate",
             ],
         )
-        self.assertEqual(len(mutating), 9)
+        self.assertEqual(len(mutating), 10)
 
     def test_every_hub_row_is_a_read(self):
         for row in server.ROUTE_TABLE:
@@ -185,7 +186,7 @@ class RouteShapeTests(unittest.TestCase):
         self.assertEqual(server.STATUS_FOR_CODE[bridge.NO_STATE], 503)
         self.assertEqual(server.STATUS_FOR_CODE[bridge.NO_VALUE], 502)
 
-    def test_the_route_table_is_a_closed_set_of_twenty_seven_reads_and_seven_writes(self):
+    def test_the_route_table_is_a_closed_set_of_reads_and_ten_writes(self):
         """`R-OG-10.6` as amended (`S1-45`): the count is an identity, not a floor.
 
         The reads grew by one at `I5` - the launch page of `R-OG-20.1` - and the
@@ -194,16 +195,17 @@ class RouteShapeTests(unittest.TestCase):
         the favicon route `/favicon/{name}` of `R-OG-34.5`, which serves three files
         from a closed allow-list and no other path; the writes do not move. `v2.9.4`
         (`R-OG-71.1`) adds one write, `/api/projects`, for adding a target project
-        from the Launch page.
+        from the Launch page. `v2.9.9` (`R-OG-93.2`) adds one write, `/api/alerts`,
+        for one Alerts-card toggle.
         """
 
         reads = [row for row in server.ROUTE_TABLE if "POST" not in row[1]]
         writes = [row for row in server.ROUTE_TABLE if "POST" in row[1]]
-        self.assertEqual(len(writes), 9)
+        self.assertEqual(len(writes), 10)
         # v2.9.6 (`R-OG-77.5`) adds one read, a run's plan or decisions file.
         # v2.9.8 (`R-OG-86.1`) adds one read, a run's timeline.
         self.assertEqual(len(reads), 32)
-        self.assertEqual(len(server.ROUTE_TABLE), 41)
+        self.assertEqual(len(server.ROUTE_TABLE), 42)
 
     def test_a_foreign_origin_on_a_mutating_row_is_refused_before_the_route(self):
         running = fixtures.RunningServer(runs=1, running=True, questions=False)

@@ -1,0 +1,1 @@
+Error: Interactive mode needs a terminal. Use -p/--prompt to run without one.

@@ -77,8 +77,13 @@
   var toggle = document.getElementById("auto-refresh");
   var live = document.getElementById("live");
   var updated = document.getElementById("updated");
+  var attention = document.getElementById("attention");
   var states = Object.create(null);
   var timer = null;
+  /* `R-OG-92` (v2.9.9): the open-question count of each run as the last poll saw it, so a
+   * rise from zero can be told from a first sight. */
+  var attentionCounts = Object.create(null);
+  var ATTENTION_DISMISSED = "acp-attention-dismissed";
 
   function text(node, value) {
     if (node && node.textContent !== value) {
@@ -302,6 +307,120 @@
   /* `R-OG-54.1`: a run that waits shows the number of its open questions as a link to
    * them on the Questions page, and never a question. `R-OG-57.1`: a run that is not
    * finished carries `Mark failed`, built here as the server builds it. */
+  /* ---- The attention banner (`R-OG-92`, v2.9.9) ---------------------------------- */
+
+  /* The served `data-alerts` attribute is the read-only sidecar payload; a missing or torn
+   * value leaves every channel on. */
+  function alertPref(event, channel) {
+    if (!attention) {
+      return true;
+    }
+    var raw = attention.getAttribute("data-alerts");
+    if (raw) {
+      try {
+        var prefs = JSON.parse(raw);
+        var entry = prefs && prefs.events ? prefs.events[event] : null;
+        if (entry && typeof entry[channel] === "boolean") {
+          return entry[channel];
+        }
+      } catch (error) {
+        /* fall through to the default */
+      }
+    }
+    return true;
+  }
+
+  /* The two-tone cue of an enabled sound alert (`R-OG-92.3`): WebAudio only, no asset,
+   * no inline script, so the pinned CSP stays byte-identical. */
+  function alertTone() {
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) {
+        return;
+      }
+      if (!alertTone.ctx) {
+        alertTone.ctx = new Ctx();
+      }
+      var ctx = alertTone.ctx;
+      if (ctx.state === "suspended") {
+        ctx.resume();
+      }
+      [660, 880].forEach(function (freq, index) {
+        var at = ctx.currentTime + index * 0.12;
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.08, at);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.11);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(at);
+        osc.stop(at + 0.12);
+      });
+    } catch (error) {
+      /* no sound without a working audio context */
+    }
+  }
+
+  /* One banner per rise from zero. Returns the sentence for the live region, or null.
+   * The banner hides itself when the count returns to zero; a session-scoped Dismiss
+   * keeps it hidden until that next change. */
+  function patchAttention(runId, count) {
+    if (!attention) {
+      return null;
+    }
+    var previous = attentionCounts[runId];
+    attentionCounts[runId] = count;
+    if (previous === undefined) {
+      return null;
+    }
+    if (count > 0 && previous === 0) {
+      var dismissed = false;
+      try {
+        dismissed = !!(window.sessionStorage && window.sessionStorage.getItem(ATTENTION_DISMISSED));
+      } catch (error) {
+        dismissed = false;
+      }
+      if (dismissed) {
+        return null;
+      }
+      var sentence = "Run " + runId + " waits for your answer \u2014 " + count +
+        " open question" + (count === 1 ? "" : "s") + ".";
+      attention.textContent = "";
+      attention.appendChild(document.createTextNode(sentence + " "));
+      var link = element("a", "", "Answer");
+      link.setAttribute("href", "/questions#run-" + encodeURIComponent(runId));
+      attention.appendChild(link);
+      attention.appendChild(document.createTextNode(" "));
+      var dismiss = element("button", "attention-dismiss", "Dismiss");
+      dismiss.setAttribute("type", "button");
+      dismiss.addEventListener("click", function () {
+        attention.hidden = true;
+        try {
+          window.sessionStorage.setItem(ATTENTION_DISMISSED, runId + ":" + count);
+        } catch (error) {
+          /* sessionStorage unavailable: the banner still hides for this page */
+        }
+      });
+      attention.appendChild(dismiss);
+      attention.hidden = false;
+      if (alertPref("question", "sound")) {
+        alertTone();
+      }
+      return sentence;
+    }
+    if (count === 0 && previous > 0) {
+      attention.hidden = true;
+      attention.textContent = "";
+      try {
+        window.sessionStorage.removeItem(ATTENTION_DISMISSED);
+      } catch (error) {
+        /* nothing to clear */
+      }
+    }
+    return null;
+  }
+
   function patchRunExtras(row, run) {
     var cell = row.querySelector('[data-field="blocker"]');
     if (cell) {
@@ -323,6 +442,12 @@
       row.setAttribute("data-waiting", "");
     } else {
       row.removeAttribute("data-waiting");
+    }
+    /* `R-OG-92.2`: the row carries the attention chip while the run has open questions. */
+    if (run.questions) {
+      row.setAttribute("data-attention", "");
+    } else {
+      row.removeAttribute("data-attention");
     }
     var action = row.querySelector('[data-field="action"]');
     if (action) {
@@ -552,6 +677,7 @@
   function applyRuns(payload) {
     patchOverview(payload.overview);
     patchMap(payload.map);
+    var attentionChanges = [];
     var body = document.querySelector("tbody[data-runs]");
     if (body) {
       reconcileRows(body, "data-run-row", payload.runs,
@@ -561,12 +687,16 @@
         if (row) {
           patchRunExtras(row, run); patchSortValues(row, run);
         }
+        var change = patchAttention(run.id, run.questions || 0);
+        if (change) {
+          attentionChanges.push(change);
+        }
       });
       sortRuns(); applyFilter();
     }
-    return applyStates(payload.runs.map(function (run) {
+    return attentionChanges.concat(applyStates(payload.runs.map(function (run) {
       return { key: run.id, state: run.state };
-    }), "run");
+    }), "run"));
   }
 
   /* The slot of the first failed step: the link is rebuilt only when the failed step
@@ -639,9 +769,13 @@
     patchResume(payload.resume_at);
     patchTasks(payload.tasks, payload.tasks_explanation);
     patchQuestionsLine(payload.open_questions || 0, run);
+    var attentionChange = patchAttention(run, payload.open_questions || 0);
     var changes = applyStates(payload.steps.map(function (step) {
       return { key: run + "/" + step.name, state: step.status };
     }), "step");
+    if (attentionChange) {
+      changes.push(attentionChange);
+    }
     return changes.concat(applyStates([{ key: run, state: payload.state }], "run"));
   }
 
@@ -1097,6 +1231,8 @@
       attempt: button.getAttribute("data-attempt"),
       ordinal: button.getAttribute("data-ordinal"),
       refs: button.getAttribute("data-refs"),
+      event: button.getAttribute("data-event"),
+      channel: button.getAttribute("data-channel"),
       mode: button.value
     };
     var copy = document.getElementById("confirm-copy");
@@ -1136,6 +1272,11 @@
       text(copy, "Confirm the launch of one run?");
     } else if (pending.scope === "providers") {
       text(copy, "Confirm reading the usage of every provider?");
+    } else if (pending.scope === "alerts") {
+      /* `R-OG-93.2`: the confirmation names the event, the channel and the new state. */
+      var turning = trigger && trigger.getAttribute("aria-pressed") === "true" ? "off" : "on";
+      text(copy, "Confirm switching the " + pending.channel + " alert for " +
+        pending.event + " " + turning + "?");
     } else if (pending.verb === "mode") {
       text(copy, "Confirm the authentication mode " + pending.mode +
         " for provider " + pending.name + "?");
@@ -1742,6 +1883,36 @@
     }
     if (pending.scope === "providers") {
       readAllUsage();
+      return;
+    }
+    if (pending.scope === "alerts") {
+      /* `R-OG-93.2`: one toggle POSTs to the write service, which persists the sidecar;
+       * the pressed state and the label move only on the service's own answer. */
+      var button = trigger;
+      var turnOn = !(button && button.getAttribute("aria-pressed") === "true");
+      window.fetch("/api/alerts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          verb: "toggle", event: pending.event, channel: pending.channel,
+          on: turnOn, confirm: true
+        })
+      })
+        .then(function (response) { return response.json(); })
+        .then(function (reply) {
+          if (reply.code === "ok" && button) {
+            button.setAttribute("aria-pressed", reply.on ? "true" : "false");
+            text(button, (pending.channel === "screen" ? "Screen" : "Sound") + " " +
+              (reply.on ? "on" : "off"));
+            announce([pending.channel + " alerts for " + pending.event + ": " +
+              (reply.on ? "on" : "off") + "."]);
+          } else {
+            announce(["The alert switch was refused: " + (reply.reason || reply.code) + "."]);
+          }
+        })
+        .catch(function () {
+          announce(["The alert switch could not be sent."]);
+        });
       return;
     }
     if (pending.scope === "provider") {

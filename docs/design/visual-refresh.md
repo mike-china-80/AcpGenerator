@@ -69,3 +69,16 @@ chrome controls); read-why-a-step-failed 9; check-allowance 8. `tests/test_web_j
   with the same stylesheet and are listed by the missing-image check. Owner: tester. Reopens: when a signing
   role opens the remaining images (each at five widths, both themes).
 - D15: side panel not built (above).
+
+## v2.9.9: the attention banner and the Alerts card (R-OG-92/93)
+
+Two new components, both built from the declared tokens only, so the ten-theme contrast
+pairs are untouched (`tests/test_web_themes.py`, `tests/test_web_visual.py` green):
+
+- The banner is an accent-filled strip (`--paper` on `--accent`, a declared pair of every
+  theme) above the main column; the served markup holds the hidden container only and the
+  script fills it on a rise from zero, so no journey budget moved.
+- The Alerts card on `/questions` is a plain table card; a pressed toggle is an accent
+  border and accent text (`--accent` on `--paper`, declared), and the disabled state carries
+  its reason in text. The eight toggles are counted by the control census (`/questions`
+  9 to 17), not by a journey.

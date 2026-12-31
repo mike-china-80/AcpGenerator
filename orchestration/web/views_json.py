@@ -1452,6 +1452,19 @@ def usage_readings(root):
     return readings
 
 
+def alert_prefs(root):
+    """The alert preferences sidecar, read-only (`R-OG-93.2`, v2.9.9).
+
+    The pages render the toggles' pressed state from this one read; the only writer is
+    the write service (:func:`orchestration.bridge.alerts_action`), which persists the
+    sidecar owner-only.
+    """
+
+    from .. import bridge
+
+    return bridge.read_alerts(root)
+
+
 def _percent_or_none(value):
     """An integer percentage as stored (out of range included), or ``None``."""
 

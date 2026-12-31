@@ -26,6 +26,7 @@ for _entry in (REPO_ROOT, TESTS_DIR):
 import support  # noqa: E402,F401  (the hermetic base, `R-OG-45.4`)
 from support.hermetic import FROZEN_NOW, scratch_home  # noqa: E402
 from orchestration import bridge  # noqa: E402
+from orchestration.web import views_json  # noqa: E402
 
 #: The line of `R-OG-39.5`, with the segment the CLI prints between percentage and reset.
 SESSION_LINE = "Current session: 25% used · 32m of 5h · resets Dec 14, 1am (Europe/Brussels)"
@@ -185,20 +186,28 @@ class AppServerStub:
     """A ``Popen`` stand-in for an app server: JSON-RPC lines in, scripted answers out.
 
     Records every method asked, so a test proves which calls were made and that none is a
-    model call (`R-OG-52.3`). ``--version`` is answered as a plain child.
+    model call (`R-OG-52.3`). ``--version`` and the `vibe_cli` probe argv
+    (:data:`bridge.PROVIDER_CLI_PROBES`, v2.9.9) are answered as plain children from
+    ``cli_answers``; every other argv speaks JSON-RPC.
     """
 
-    def __init__(self, answers, version=b""):
+    def __init__(self, answers, version=b"", cli_answers=None):
         self.answers = answers
         self.version = version
+        self.cli_answers = cli_answers or {}
         self.methods = []
         self.argvs = []
+        self.kwargs = []
         self.killed = 0
 
     def __call__(self, argv, **kwargs):
         self.argvs.append(list(argv))
-        if list(argv)[1:] == ["--version"]:
+        self.kwargs.append(dict(kwargs))
+        tail = tuple(list(argv)[1:])
+        if tail == ("--version",):
             return FormStub.Child(self.version)
+        if tail in self.cli_answers:
+            return FormStub.Child(self.cli_answers[tail])
         return self._Server(self)
 
     class _Server:
@@ -245,8 +254,8 @@ class AppServerStub:
             return 0
 
 
-def rpc_reading(slug, answers, version=b""):
-    stub = AppServerStub(answers, version=version)
+def rpc_reading(slug, answers, version=b"", cli_answers=None):
+    stub = AppServerStub(answers, version=version, cli_answers=cli_answers)
     result = bridge.usage_reading(
         slug, spawn=stub, home=str(scratch_home() / "no-cli-data"),
         clock=FROZEN_NOW.timestamp(), resolve=lambda name: "/resolved/" + name,
@@ -302,10 +311,13 @@ class CodexFormTests(unittest.TestCase):
 
 
 class VibeFormTests(unittest.TestCase):
-    """`vibe-app-server` reports the monthly allowance through `account/read` (`R-OG-52.3`).
+    """`vibe /usage` probed first, `vibe-app-server` `account/read` as in-source fallback (v2.9.9).
 
-    Measured on 3.2.2 on 2026-12-14: `account/read` answers `conflict` until a session
-    exists; an ephemeral `session/start` runs no turn and spends nothing.
+    Measured on 3.2.9 on 2026-12-31: `vibe /usage` without a terminal answers
+    "Interactive mode needs a terminal" (fixture `vibe_usage_cli.txt`) and prints no usage,
+    and `vibe -p "/usage"` is never used because the word would be a model prompt. The
+    app server's `account/read` answers `conflict` until a session exists; an ephemeral
+    `session/start` runs no turn and spends nothing.
     """
 
     ANSWERS = {
@@ -313,44 +325,83 @@ class VibeFormTests(unittest.TestCase):
         "session/start": {"result": {"state": {"session": {"id": "s-1"}}}},
         "account/read": json.loads((FIXTURES / "vibe_account.json").read_text(encoding="utf-8")),
     }
+    #: The measured 3.2.9 non-interactive output of the `/usage` probe: no window line.
+    MEASURED_CLI = {("/usage",): (FIXTURES / "vibe_usage_cli.txt").read_bytes()}
 
     def test_the_measured_allowance_draws_a_full_bar_with_its_reset(self):
-        result, _stub = rpc_reading("mistral", self.ANSWERS, b"vibe 3.2.2\n")
+        result, _stub = rpc_reading("mistral", self.ANSWERS, b"vibe 3.2.9\n", self.MEASURED_CLI)
         self.assertEqual(
             [(w["name"], w["percent"], w["reset_at"]) for w in result["windows"]],
             [("Monthly allowance", 100, "2027-01-01T00:00:00Z")],
         )
-        self.assertEqual(result["cli_version"], "3.2.2")
+        self.assertEqual(result["source"], bridge.SOURCE_CLI)
+        self.assertEqual(result["cli_version"], "3.2.9")
 
-    def test_the_exchange_starts_no_turn_and_sends_no_prompt(self):
-        _result, stub = rpc_reading("mistral", self.ANSWERS)
+    def test_the_cli_probe_runs_first_with_no_stdin_and_the_app_server_falls_back(self):
+        _result, stub = rpc_reading("mistral", self.ANSWERS, cli_answers=self.MEASURED_CLI)
+        self.assertEqual(stub.argvs[0], ["/resolved/vibe", "/usage"])
+        self.assertEqual(stub.kwargs[0]["stdin"], bridge.subprocess.DEVNULL)
+        self.assertIn(["/resolved/vibe-app-server"], stub.argvs)
         self.assertEqual(
             stub.methods,
             ["initialize", "initialized", "session/start", "account/read"])
-        self.assertEqual(stub.argvs[0], ["/resolved/vibe-app-server"])
         self.assertEqual(stub.killed, 1)
+
+    def test_a_cli_report_with_a_window_needs_no_app_server(self):
+        cli = {("/usage",): b"Monthly allowance: 42% used, resets 2027-01-01T00:00:00Z\n"}
+        result, stub = rpc_reading("mistral", self.ANSWERS, cli_answers=cli)
+        self.assertEqual(
+            [(w["name"], w["percent"], w["reset_at"]) for w in result["windows"]],
+            [("Monthly allowance", 42, "2027-01-01T00:00:00Z")],
+        )
+        self.assertEqual(stub.methods, [], "the app server is never spawned")
+        self.assertEqual([a[1:] for a in stub.argvs], [["/usage"], ["--version"]])
+
+    def test_the_measured_cli_form_parses_to_no_window(self):
+        parsed = bridge.parse_vibe_usage(self.MEASURED_CLI[("/usage",)].decode("utf-8"))
+        self.assertEqual(parsed["windows"], [])
+
+    def test_a_remaining_line_draws_100_minus_n(self):
+        parsed = bridge.parse_vibe_usage("Weekly allowance: 25% remaining\n")
+        self.assertEqual([w["percent"] for w in parsed["windows"]], [75])
+
+    def test_a_silent_cli_stub_falls_back_to_the_rpc_stub(self):
+        result, _stub = rpc_reading("mistral", self.ANSWERS, cli_answers={("/usage",): b""})
+        self.assertEqual([w["percent"] for w in result["windows"]], [100])
 
     def test_a_plan_with_no_budget_says_so_and_draws_no_bar(self):
         answers = dict(self.ANSWERS)
         answers["account/read"] = {"result": {"account": {"status": "ready"}}}
-        result, _stub = rpc_reading("mistral", answers)
+        result, _stub = rpc_reading("mistral", answers, cli_answers=self.MEASURED_CLI)
         self.assertEqual(result["windows"], [])
         self.assertEqual(result["notices"], ["This Vibe plan reports no usage allowance."])
 
 
 class NoUsageCommandTests(unittest.TestCase):
-    """`codex` and `vibe` carry no `usage` subcommand: the word would be a model prompt.
+    """The `usage` word is never sent to a client as a prompt (`-p`): it would spend a model call.
 
-    Changed for R-OG-52.2/52.3: both providers are now read, through their app servers;
-    what stays pinned is that the `usage` word is never sent to either client.
+    `codex` has no `usage` subcommand at all. Vibe carries `/usage`, but measured on 3.2.9 the
+    command is interactive-only (v2.9.9, `R-OG-52.3`): the probe runs the `/usage` word with
+    no stdin - never after `-p` - and the app server remains the fallback.
     """
 
-    def test_the_word_usage_is_never_sent_to_a_client_that_reads_it_as_a_prompt(self):
+    def test_the_word_usage_is_never_a_prompt_to_a_client_that_reads_it_as_one(self):
         for slug in ("openai", "mistral"):
             with self.subTest(provider=slug):
-                self.assertIn(bridge.PROVIDER_PARSERS[slug], ("codex", "vibe"))
-                self.assertNotIn("usage", bridge.PROVIDER_STATUS_COMMANDS[slug])
                 self.assertNotIn("-p", bridge.PROVIDER_STATUS_COMMANDS[slug])
+                probe = bridge.PROVIDER_CLI_PROBES.get(slug)
+                if probe is not None:
+                    self.assertNotIn("-p", probe)
+                    self.assertNotIn("usage", probe[1:], "only the bare /usage word, no prompt")
+
+    def test_vibe_is_probed_as_the_bare_usage_word_then_the_app_server(self):
+        self.assertEqual(bridge.PROVIDER_PARSERS["mistral"], "vibe_cli")
+        self.assertEqual(
+            bridge.PROVIDER_CLI_PROBES["mistral"],
+            (views_json.PROVIDER_EXECUTABLES["mistral"], "/usage"),
+        )
+        self.assertEqual(bridge.PROVIDER_STATUS_COMMANDS["mistral"], (bridge.VIBE_APP_SERVER,))
+        self.assertEqual(bridge.PROVIDER_PARSERS["openai"], "codex")
 
     def test_a_metered_form_is_never_in_the_closed_set_of_unreadable_providers(self):
         self.assertEqual(bridge.PROVIDER_PARSERS["anthropic"], "status")

@@ -11,6 +11,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 > Read with: `spec/orchestrator_gui.md`, the working specification of the
 > orchestrator web interface whose `R-OG-*` clauses land in this release.
 
+### Added (v2.9.9, run 1027f6f3c9ed)
+
+- Attention banner on every polled page when a run's open-question count rises from zero:
+  "Run `<id>` waits for your answer — N open question(s)." with an Answer link, a
+  session-scoped Dismiss, one live-region announcement, auto-hide on return to zero, and a
+  two-tone sound cue gated by the Alerts preferences (`R-OG-92`, `spec/orchestrator_gui.md`,
+  `docs/tasks/v2.9.9-attention.md`).
+- Alerts card on the Questions page: Screen and Sound toggles for four events (a run waits
+  for an answer, a step failed, a run completed, a run needs inspection), each persisted
+  through the write service as one owner-only sidecar under the console root (`R-OG-93`,
+  `docs/tasks/v2.9.9-alerts.md`).
+- Vibe's usage is probed from its own CLI's `/usage` first (measured non-interactive form,
+  no stdin; the `-p` form is never used), with `vibe-app-server account/read` as the
+  in-source fallback (`R-OG-52.3`, `docs/tasks/v2.9.9-usage-vibe.md`).
+
+### Fixed (v2.9.9, run 1027f6f3c9ed)
+
+- The no-reading sentence no longer claims "the provider's CLI reported no usage
+  percentage" — a client whose CLI carries `/usage` (Vibe) is never answered that; the
+  all-sources-empty case says `No source gave a usage value for this provider.`, one
+  sentence on both the Providers and the Launch page (`R-OG-89.1`).
+
 ### Added (v2.9.8, run 6b88cd91ef8c)
 
 - Replay of a whole run on the map page: serial and parallel branches, a time bar, elapsed time, speed

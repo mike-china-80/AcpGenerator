@@ -112,7 +112,8 @@ EXPECTED = {
     "/runs/{id}/steps/{step}": 3,
     # v2.9.6 (R-OG-77.5): a run's plan or decisions file, read-only: the theme picker alone.
     "/runs/{id}/evidence/{name}": 1,
-    "/questions": 9,
+    # v2.9.9 (R-OG-93.1): the Alerts card adds its eight toggles (four events x screen/sound).
+    "/questions": 17,
     "/profiles": 1,
     "/profiles/{id}": 1,
     # R-OG-39.1: one "Read usage" for the page replaces the seven of the cards.
@@ -161,6 +162,8 @@ VERBS_BY_ROUTE = {
     "/api/consult": ("plan", "send", "finding"),
     # v2.9.4 (R-OG-71.1): echo the resolved path, then add it once that echo is confirmed.
     "/api/projects": ("preview", "add"),
+    # v2.9.9 (R-OG-93.2): one Alerts-card toggle persists the sidecar through the service.
+    "/api/alerts": ("toggle",),
 }
 
 #: The script's own toggles, exempt by a declared reason (`RS-401`): the effect of each is

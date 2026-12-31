@@ -1148,7 +1148,9 @@ class ClosedSetTests(unittest.TestCase):
                 self.assertIn(slug, bridge.PROVIDER_STATUS_COMMANDS)
                 self.assertIn(slug, bridge.PROVIDER_DATA_FILES)
                 self.assertIn(slug, bridge.PROVIDER_CATALOGUE_KINDS)
-                self.assertIn(bridge.PROVIDER_PARSERS[slug], ("status", "agy", "codex", "vibe", "none", "unverified"))
+                # v2.9.9 (R-OG-52.3): `vibe_cli` joins the closed set - the `/usage` CLI probe
+                # with the app-server fallback inside the CLI source.
+                self.assertIn(bridge.PROVIDER_PARSERS[slug], ("status", "agy", "codex", "vibe", "vibe_cli", "none", "unverified"))
                 # Changed for R-OG-52: three forms are now read (the table pinned the old five).
 
     def test_the_three_tables_name_one_executable_per_client(self):

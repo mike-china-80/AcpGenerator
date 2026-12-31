@@ -30,6 +30,7 @@ traceback printer, so no exception reaches stderr as a traceback either.
 
 import contextvars
 import html
+import json
 import re
 import sys
 import time
@@ -125,6 +126,8 @@ ROUTE_TABLE = (
     ("/api/catalogue/{id}/action", ("POST",), "mutate:catalogue", JSON_TYPE),
     ("/api/consult", ("POST",), "mutate:consult", JSON_TYPE),
     ("/api/projects", ("POST",), "mutate:project", JSON_TYPE),
+    # v2.9.9 (R-OG-93.2): one Alerts-card toggle, persisted by the write service.
+    ("/api/alerts", ("POST",), "mutate:alerts", JSON_TYPE),
 )
 METHOD_ORDER = ("HEAD", "GET", "POST")
 
@@ -504,6 +507,9 @@ def theme_block():
 #: sets it for the one page it renders; a page rendered without it says `not recorded`, so the
 #: navigation never states a value nobody measured.
 SHELL = contextvars.ContextVar("console_shell", default=None)
+#: The alert preferences of this request, read once from the sidecar (`R-OG-93.2`,
+#: v2.9.9): the attention banner's `data-alerts` attribute is rendered from this read.
+ALERTS = contextvars.ContextVar("console_alerts", default=None)
 NOT_RECORDED = "not recorded"
 
 
@@ -533,6 +539,21 @@ def shell_state(root, workspace, profiles_dir, store=None):
     models = [m for m in entry.get("models") or [] if isinstance(m, dict)]
     shell["ollama"] = len(models) if entry else None
     return shell
+
+
+def attention_block(alerts=None):
+    """The one attention-banner container, hidden, carrying the served alert preferences.
+
+    `R-OG-92.1` (v2.9.9): the served markup holds the hidden container only - its content,
+    its Answer link and its Dismiss button are built by the script when the banner shows, so
+    the control census and the journey budgets of every page stay what they were. The
+    `data-alerts` attribute is the read-only sidecar payload, escaped, so the script gates
+    the banner's sound on the Sound toggle of the question event (`R-OG-92.3`, `R-OG-93.3`).
+    """
+
+    prefs = alerts if isinstance(alerts, dict) else bridge.default_alerts()
+    payload = _escape(json.dumps(prefs, ensure_ascii=True, sort_keys=True))
+    return f'<div id="attention" class="attention" hidden data-alerts="{payload}"></div>'
 
 
 def environment_block(shell):
@@ -632,7 +653,7 @@ def refresh_block(current):
 #: The slots of the template this code fills (`R-OG-53.2`). A template that names another
 #: slot was written for newer code than this: the page is refused, never served half filled.
 TEMPLATE_SLOTS = (
-    "PAGE", "ENV", "HEALTH", "FINDER", "NAV", "THEME", "REFRESH", "MAIN", "ASIDE",
+    "PAGE", "ENV", "HEALTH", "FINDER", "NAV", "THEME", "REFRESH", "ATTENTION", "MAIN", "ASIDE",
 )
 SLOT_PATTERN = re.compile(r"\{\{([A-Z]+)\}\}")
 REFUSAL_MISMATCH = (
@@ -663,6 +684,7 @@ def render_document(template, current, main, aside=""):
         .replace("{{NAV}}", nav_block(current, SHELL.get()))
         .replace("{{THEME}}", theme_block())
         .replace("{{REFRESH}}", refresh_block(current))
+        .replace("{{ATTENTION}}", attention_block(ALERTS.get()))
         .replace("{{MAIN}}", main)
         .replace("{{ASIDE}}", consult_link(current) + aside)
     )
@@ -2039,11 +2061,62 @@ def answer_form(entry):
     )
 
 
-def render_questions_page(store, authority, verdict):
+#: The four alert events and their labels, in the card's own order (`R-OG-93.1`, v2.9.9).
+ALERT_EVENT_LABELS = (
+    ("question", "A run waits for an answer"),
+    ("step_failed", "A step failed"),
+    ("run_completed", "A run completed"),
+    ("needs_inspection", "A run needs inspection"),
+)
+
+
+def alerts_card(prefs, service=None):
+    """The per-event Alerts card: four events, a Screen and a Sound toggle each (`R-OG-93.1`).
+
+    Each toggle is an acting control: it carries the `toggle` verb of `/api/alerts`, so the
+    census binds it like every other control. When the page started no write service the
+    toggles are disabled with the service's reason in text (`R-OG-22.1`); the pressed state
+    is read from the served read-only sidecar (`R-OG-93.2`).
+    """
+
+    events = prefs.get("events", {}) if isinstance(prefs, dict) else {}
+    can_act = service is not None and service[0] == SERVICE_AVAILABLE
+    reason = "" if can_act else f'<p class="disabled-reason">Disabled: {(service[1] if service else REFUSAL_NO_SERVICE)}</p>'
+    rows = []
+    for event, label in ALERT_EVENT_LABELS:
+        entry = events.get(event) if isinstance(events.get(event), dict) else {}
+        toggles = []
+        for channel in bridge.ALERT_CHANNELS:
+            on = entry.get(channel) is not False
+            state = "on" if on else "off"
+            disabled = "" if can_act else " disabled"
+            toggles.append(
+                f'<button type="button" class="action alert-toggle" data-action="toggle" '
+                f'data-route="/api/alerts" data-scope="alerts" data-event="{_escape(event)}" '
+                f'data-channel="{_escape(channel)}" aria-pressed="{"true" if on else "false"}"'
+                f'{disabled}>{channel.capitalize()} {state}</button>'
+            )
+        rows.append(
+            f'<tr><th scope="row">{_escape(label)}</th>'
+            + "".join(f"<td>{toggle}</td>" for toggle in toggles) + "</tr>"
+        )
+    return (
+        '<section class="card alerts-card" aria-labelledby="alerts-heading">'
+        '<h2 id="alerts-heading">Alerts</h2>'
+        '<p class="lede">Screen shows the banner on a page; sound plays a two-tone cue. '
+        "Each switch acts through the write service and is kept for this console.</p>"
+        '<table class="alerts"><thead><tr><th scope="col">Event</th>'
+        '<th scope="col">Screen</th><th scope="col">Sound</th></tr></thead>'
+        f'<tbody>{"".join(rows)}</tbody></table>{reason}</section>'
+    )
+
+
+def render_questions_page(store, authority, verdict, root=None, service=None):
     """The open questions only, grouped under their run, each numbered once (`R-OG-55`).
 
     An answered or withdrawn question is not listed or counted here; its row stays in
-    the store. The answers wait in the next bug-fix run's block (`R-OG-56`).
+    the store. The answers wait in the next bug-fix run's block (`R-OG-56`). The Alerts
+    card (`R-OG-93`, v2.9.9) rides on this page, its toggles read from the sidecar.
     """
 
     report = views_json.od_report(store)
@@ -2068,7 +2141,10 @@ def render_questions_page(store, authority, verdict):
         '<a href="/questions">Reload the list</a></p>'
         f'<div data-questions data-signature="{_escape(signature)}" '
         'data-empty-text="No open questions.">' + "".join(inner) + "</div>"
-        + pending_block(report["pending"]) + dialog_block()
+        + pending_block(report["pending"])
+        + alerts_card(views_json.alert_prefs(root) if root is not None else bridge.default_alerts(),
+                      service)
+        + dialog_block()
     )
     return render_document(_template(), "/questions", body, footer(aside_verdict(authority, verdict)))
 
@@ -4791,6 +4867,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         """One document of the seven, with the navigation's state set for this request."""
 
         token = SHELL.set(self._shell())
+        alerts_token = ALERTS.set(views_json.alert_prefs(self.server.root))
         try:
             self._serve_page_body(row, params)
         except TemplateMismatch:
@@ -4798,6 +4875,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             print(f"warning {REFUSAL_MISMATCH}", file=sys.stderr, flush=True)
             self._send(500, REFUSAL_MISMATCH)
         finally:
+            ALERTS.reset(alerts_token)
             SHELL.reset(token)
 
     def _serve_page_body(self, row, params):
@@ -4928,7 +5006,8 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                         return
                 else:
                     body = render_questions_page(
-                        store, self.server.authority, self.server.verdict
+                        store, self.server.authority, self.server.verdict,
+                        root=self.server.root, service=service_state(self.server.service),
                     )
             except views.WorkflowError:
                 self._send(404, BODY_NOT_FOUND)
@@ -5028,6 +5107,13 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             # The page sends the name percent-encoded: `qwen%3A35b` is `qwen:35b`.
             request["model"] = percent_decoded(params["name"])
             request["verb"] = payload.get("verb")
+        elif target == "alerts":
+            # `R-OG-93.2` (v2.9.9): one Alerts-card toggle; the write service persists
+            # the sidecar, this tier only forwards the closed operands.
+            request["verb"] = payload.get("verb")
+            for key in ("event", "channel", "on"):
+                if key in payload:
+                    request[key] = payload.get(key)
         elif target == "consult":
             # `R-OG-59`: the verb and its operands; the console's own address is added here,
             # never taken from the page, because the pages shown are fetched from it.

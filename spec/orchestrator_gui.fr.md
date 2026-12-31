@@ -131,6 +131,7 @@ choisit un agent et un modèle par étape (R-OG-20).
 
 | Version | Date | Changement |
 | --- | --- | --- |
+| `v2.9.9` | 2026-12-31 | La demande de la version v2.9.9 : l'utilisation de Vibe est lue depuis le `/usage` de son propre CLI dans la forme non interactive mesurée d'abord, avec le `account/read` du serveur d'application comme repli dans la source, et la phrase de l'absence de lecture ne blame plus le CLI quand il porte `/usage` (amende R-OG-52.3, R-OG-89.1), les pages sondées portent une bannière d'attention quand le nombre de questions ouvertes d'un run passe de zéro (R-OG-92), et une carte Alertes par événement règle écran et son pour chacun des quatre événements (R-OG-93) ; les personas de mascotte et les actions distantes façon Telegram des forks WaveMascot ne sont délibérément pas portés (R-OG-94). |
 | `v2.9.8` | 2026-12-28 | La demande de la version v2.9.8 : le processus git de la livraison reçoit les variables Windows dont git a besoin et un run dont la livraison a échoué se lit `completed, delivery failed` (R-OG-85), Lecture rejoue tout le run dans la vue 3D (R-OG-86), la page d'une étape pagine ses transcriptions côté serveur (R-OG-87), la console est prouvée sur un autre projet git (R-OG-88), l'utilisation n'est jamais affichée vide (R-OG-89), un plan ne donne jamais à une tâche un fichier que la console ne fusionne pas (R-OG-90), et l'agent et le modèle d'une étape qui n'a pas tourné se changent par une commande auditée (R-OG-91). Amende R-OG-20.3, 29.2, 52, 57, 63.4, 69, 81 et 83. |
 | `v2.9.7` | 2026-12-28 | La demande de la version v2.9.7 : le plan déclare ses tâches dans un bloc `acp-tasks` et plan-review rejette un plan à plusieurs increments qui ne déclare ni bloc ni fichier série partagé (R-OG-81), une délégation helper est étiquetée `helper (<type>)` au lieu de `unidentified` (R-OG-82), une livraison échouée marque le run `delivery failed` et affiche la commande de nouvelle tentative et le commit en attente (R-OG-83), et la vue 3D est une vraie scène WebGL2 avec la vue SVG en repli (R-OG-84). Amende R-OG-19.4, 23.1, 29.2, 57, 63.4, 64.1, 68, 76 et 77. |
 | `v2.9.6` | 2026-12-27 | La demande de la version v2.9.6 : une interruption de l'opérateur arrête le run et n'est jamais relancée (R-OG-74), « Mesurer » dit si un modèle local peut tenir une étape (R-OG-75), la vue 3D est un graphique en trois dimensions (R-OG-76), chaque étape ou lien omis dit pourquoi, avec sa preuve (R-OG-77), « Tester » lit et enregistre les modèles et l'utilisation de chaque fournisseur (R-OG-78) et peut mettre à jour le client (R-OG-79), et un modèle que le catalogue enregistré ne connaît pas ne fait plus échouer un run avant une actualisation (R-OG-80). Amende R-OG-8.1, 12.6, 13.4, 20.5, 35.2, 46.1, 63.4, 67.1, 67.3, 69.2, 69.7, 70.1, 70.2, 70.3, 73 et 73.2. La revue ajoute R-OG-73.9 : une étape qui n'écrit pas refuse toute demande de permission d'un client ACP. |
@@ -1808,10 +1809,16 @@ Cette section amende R-OG-39.
   par limite donnée, libellée par sa durée. *Check* : un bouchon répondant `usedPercent` 100 et
   `windowDurationMins` 43200 dessine une barre pleine libellée pour le mois, avec sa remise à
   zéro.
-- R-OG-52.3 Vibe SHALL être lu depuis l'allocation que rapporte son propre CLI ou serveur
-  d'application. Aucune lecture d'aucun fournisseur n'appelle un modèle ni ne dépense
-  d'allocation : là où Vibe ne peut pas être lu ainsi, sa carte dit pourquoi. Le run consigne la
-  forme mesurée. *Check* : une fixture synthétique dans la forme mesurée.
+- R-OG-52.3 Vibe SHALL être lu depuis le `/usage` de son propre CLI d'abord, dans la forme non
+  interactive mesurée, puis depuis l'allocation que rapporte le `account/read` de son serveur
+  d'application, repli dans la source. Mesuré sur la 3.2.9 : `vibe /usage` sans terminal répond
+  « Interactive mode needs a terminal » et n'imprime aucune utilisation, et `vibe -p "/usage"`
+  n'est jamais utilisé parce que le mot serait lu comme une invite et dépenserait un appel de
+  modèle ; la sonde CLI exécute donc le mot `/usage` sans stdin et le serveur d'application
+  reste la source qui rapporte l'allocation. Aucune lecture d'aucun fournisseur n'appelle un
+  modèle ni ne dépense d'allocation : là où Vibe ne peut pas être lu ainsi, sa carte dit pourquoi.
+  Le run consigne la forme mesurée. *Check* : une fixture synthétique dans la forme mesurée, et
+  un test à bouchon qui assert l'argv exact avec `stdin=DEVNULL`.
 - R-OG-52.4 Partout où la console montre un pourcentage d'usage (Providers et Launch), elle SHALL
   dessiner une barre avec le pourcentage et la remise à zéro en texte. Un fournisseur sans usage
   lisible garde R-OG-36.5 : sa raison, pas de barre. *Check* : aucun pourcentage d'usage n'est
@@ -2780,10 +2787,14 @@ amende R-OG-52.
 - R-OG-89.1 L'utilisation SHALL ne jamais être affichée vide : c'est une valeur ou une raison,
   produite par une seule fonction qu'appellent la page Fournisseurs et la page Lancement, avec la
   même phrase sur les deux ; quand le client n'en rapporte aucune, la phrase dit
-  `this client reports no usage`, et quand le rapport est illisible elle le dit. *Check* : des
-  fixtures de la sortie de chaque client (rapportée, non rapportée, illisible) donnent une valeur
-  ou une raison ; les deux pages servies portent la même phrase ; une capture des deux pages est
-  lue.
+  `this client reports no usage`, et quand le rapport est illisible elle le dit. Quand aucune
+  source n'a donné de valeur du tout, la phrase SHALL dire
+  `No source gave a usage value for this provider.` et SHALL NE PAS affirmer que le CLI du
+  fournisseur n'a rapporté aucun pourcentage, parce qu'un client dont le CLI porte `/usage` en
+  rapporte un (amendé par v2.9.9, R-OG-52.3). *Check* : des fixtures de la sortie de chaque client
+  (rapportée, non rapportée, illisible) donnent une valeur ou une raison ; les deux pages servies
+  portent la même phrase ; l'ancienne phrase n'apparaît sur aucune page servie ; une capture des
+  deux pages est lue.
 
 ### 90. Une tâche ne possède jamais un fichier que la console ne fusionne pas (R-OG-90)
 
@@ -2812,3 +2823,61 @@ Source : demande de la version v2.9.8, point 7. Un run lancé avec un modèle in
 - R-OG-91.2 Le changement SHALL être permis seulement pour une étape en échec, arrêtée ou en
   attente, jamais pendant qu'elle tourne. *Check* : chaque état est permis ou refusé avec une raison
   claire qui ne change rien.
+
+### 92. La bannière d'attention sur les pages sondées (R-OG-92)
+
+Source : demande de la version v2.9.9, premier volet - l'alerte « a besoin de vous » des forks
+WaveMascot, portée dans les limites de R-OG-6.2/R-OG-10.7 (aucune nouvelle route, aucun trafic
+sortant, aucune décoration qui ne porte pas d'information). Nouvelle section en v2.9.9.
+
+- R-OG-92.1 Chaque page sondée SHALL porter une bannière d'attention côté client, cachée dans le
+  balisage servi, montrée quand le nombre de questions ouvertes d'un run passe de zéro à N :
+  « Run `<id>` waits for your answer — N open question(s). » avec un lien vers les questions de ce
+  run sur la page Questions et un bouton Dismiss limité à la session du navigateur. *Check* : le
+  corps servi de chaque page sondée porte le seul conteneur de bannière caché ; une page sans ce
+  conteneur rougit.
+- R-OG-92.2 La bannière SHALL être annoncée une fois via la région `#live` existante, SHALL se
+  cacher quand le compte retombe à zéro, et SHALL rester fermée jusqu'à la prochaine montée ; une
+  ligne de run avec des questions ouvertes SHALL porter `data-attention`. *Check* : le contrat de la
+  bannière du script (montée, fermeture, masquage auto, phrase de la région live) est asserté
+  depuis sa source, et la puce de la ligne de run est alimentée par le sondage ; une annonce
+  plantée manquante rougit.
+- R-OG-92.3 Le son de la bannière, quand il est activé, SHALL être une cue WebAudio à deux tons
+  régie par le bascule Sound de la carte Alertes pour l'événement question, sans nouvel asset ni
+  script inline, donc `CSP_LITERAL` reste identique octet pour octet. *Check* : `CSP_LITERAL`
+  est asserté inchangé et aucun nouvel asset n'est servi.
+
+### 93. La carte Alertes par événement (R-OG-93)
+
+Source : demande de la version v2.9.9, premier volet - les commutateurs écran/son par événement des
+forks, portés en écran et son seulement (les canaux distants sont refusés, R-OG-94). Nouvelle en
+v2.9.9.
+
+- R-OG-93.1 La page Questions SHALL porter une carte Alertes nommant quatre événements - un run
+  attend une réponse, une étape a échoué, un run est terminé, un run demande une inspection - chacun
+  avec un bascule Screen et un bascule Sound à `aria-pressed`. *Check* : la carte servie porte
+  exactement les huit bascules avec leurs libellés et leurs états pressed, et la ligne du recensement
+  des contrôles bouge dans le même commit.
+- R-OG-93.2 Chaque bascule SHALL agir via le service d'écriture, qui persiste les préférences dans
+  un seul sidecar JSON réservée au propriétaire sous la racine de la console (0700/0600,
+  `write_json_owner_only`), servi en lecture seule ; quand la page n'a pas démarré de service
+  d'écriture, chaque bascule SHALL être désactivée avec sa raison. *Check* : un POST de bascule
+  écrit le sidecar en mode 0600, la carte servie le relit, et la page sans service désactive avec
+  sa raison.
+- R-OG-93.3 Les préférences SHALL être honorées au moment de l'événement : Screen off, aucune
+  bannière ; Sound off, aucune cue. *Check* : un événement bouchon avec le son coupé n'émet rien,
+  et le chemin honoré-à-l'événement est asserté depuis le contrat du script.
+
+### 94. Fonctionnalités des forks délibérément non portées (R-OG-94)
+
+Source : demande de la version v2.9.9, premier volet. Les forks WaveMascot portent aussi des
+styles de persona de mascotte et des Allow/Deny distants façon Telegram ; tous deux sont refusés.
+Nouvelle section en v2.9.9.
+
+- R-OG-94.1 Les personas de mascotte SHALL NE PAS être portés : une persona est une décoration qui
+  ne porte aucune information, et le sélecteur de thème d'en-tête existant couvre déjà l'axe du
+  style (`docs/design/brief.md`). *Check* : aucun contrôle de persona n'est servi sur aucune page.
+- R-OG-94.2 Aucune action distante Allow/Deny SHALL être ajoutée : le trafic sortant non loopback
+  reste refusé (`REFUSAL_EGRESS`) et le hub reste en GET/HEAD seulement (R-OG-10.7, R-OG-6.2).
+  *Check* : la table des routes ne porte aucune nouvelle ligne mutante de hub et le refus de sortie
+  est inchangé.
