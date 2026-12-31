@@ -969,7 +969,10 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
   role or file. The run records, per role, which source it used and the run page
   shows it. *Check:* with no override every role reads the console's profile; a
   project `agents/tester.md` replaces only the tester's; the page names the source
-  of each role.
+  of each role. A step that does not write SHALL still allow, once per request, a file
+  read of the console's own `AGENTS.md` and `agents/*.md`, and nothing else outside
+  its worktree. *Check:* that read is allowed; a shell command, another file and a
+  path that climbs out of `agents/` are refused.
 - R-OG-24.5 For a target project other than the console's own, the release version
   SHALL be read from a `VERSION` file at the project's root (`vX.Y.Z` or `X.Y.Z`),
   and a malformed file SHALL stop the delivery before any merge with a coded error
@@ -2537,8 +2540,10 @@ amends R-OG-19.4 and R-OG-23.1.
   produces a block `parallel.parse_tasks` reads back with the same tasks.
 - R-OG-81.2 The `plan-review` step SHALL validate the block and SHALL reject a plan with several
   increments that declares neither the block nor the shared serial file, with one `Error:` line.
+  An increment in prose is a heading or bold lead whose first word carries a digit; a hyphenated
+  word alone (`Required-role`) SHALL NOT count as one.
   *Check:* a multi-increment prose-only plan is refused; a plan with a block or a named shared
-  file passes.
+  file passes; a plan with a block and a `Required-role gaps` heading passes.
 - R-OG-81.3 A shared file SHALL force serial work; overlapping owned files are serialized in plan
   order. *Check:* a stub plan with two tasks owning one file runs serially even with `N > 1`.
 - R-OG-81.4 The run page SHALL explain serial versus parallel with the exact strings

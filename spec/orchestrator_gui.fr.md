@@ -893,6 +893,10 @@ et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
   run l'affiche. *Check* : sans surcharge chaque rôle lit le profil de la console ;
   un `agents/tester.md` du projet ne remplace que celui du tester ; la page nomme
   la source de chaque rôle.
+- R-OG-24.4 (complément) Une étape qui n'écrit pas SHALL tout de même autoriser, une fois par
+  demande, la lecture des fichiers `AGENTS.md` et `agents/*.md` de la console, et rien d'autre hors
+  de son worktree. *Check* : cette lecture est autorisée ; une commande shell, un autre fichier et
+  un chemin qui sort de `agents/` sont refusés.
 - R-OG-24.5 Pour un projet cible autre que celui de la console, la version de
   livraison SHALL être lue dans un fichier `VERSION` à la racine du projet
   (`vX.Y.Z` ou `X.Y.Z`), et un fichier mal formé SHALL arrêter la livraison avant
@@ -2605,8 +2609,10 @@ une seule tentative série. Cette section amende R-OG-19.4 et R-OG-23.1.
   bouchon produit un bloc que `parallel.parse_tasks` relit avec les mêmes tâches.
 - R-OG-81.2 L'étape `plan-review` SHALL valider le bloc et SHALL rejeter un plan à plusieurs
   increments qui ne déclare ni le bloc ni le fichier série partagé, avec une ligne `Error:`.
+  Un increment en prose est un titre ou une amorce en gras dont le premier mot porte un chiffre ;
+  un mot à trait d'union seul (`Required-role`) SHALL NOT compter comme tel.
   *Check* : un plan à plusieurs increments en prose seule est refusé ; un plan avec un bloc ou un
-  fichier partagé nommé passe.
+  fichier partagé nommé passe ; un plan avec un bloc et un titre `Required-role gaps` passe.
 - R-OG-81.3 Un fichier partagé SHALL forcer le travail série ; les fichiers possédés qui se
   chevauchent sont sérialisés dans l'ordre du plan. *Check* : un plan bouchon avec deux tâches
   possédant un même fichier s'exécute en série même avec `N > 1`.

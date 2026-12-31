@@ -322,8 +322,8 @@ def profile_section(console_root, project_path):
     return (
         f"This run works on the target project {label(project_path)}. Its working tree may carry no AGENTS.md "
         "and no agents/ folder: read the profiles at these exact paths instead of from the current "
-        "worktree, give each subagent the path of its role, and never copy, create or commit them in the "
-        "project.\n" + "\n".join(rows))
+        "worktree, give each subagent the path of its role, read them with your file-read tool (a shell "
+        "command is refused), and never copy, create or commit them in the project.\n" + "\n".join(rows))
 
 
 def read_version(project_path):

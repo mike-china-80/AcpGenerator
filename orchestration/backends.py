@@ -985,6 +985,34 @@ def default_agent_kind():
     return None
 
 
+def profile_read_option(params):
+    """The ``allow_once`` option of a request to read one of the console's own profiles, else ``None``.
+
+    `R-OG-24.4`: a run on another project reads the roles in the console's ``agents/``, outside its
+    worktree. Only a ``read`` tool call whose every path is the console's ``AGENTS.md`` or one of its
+    ``agents/*.md`` qualifies; a shell command, a write or any other file does not.
+    """
+
+    console = Path(__file__).resolve().parents[1]
+    call = params.get("toolCall") or {}
+    if call.get("kind") != "read":
+        return None
+    raw = call.get("rawInput") or {}
+    paths = [location.get("path") for location in call.get("locations") or []]
+    paths += [raw[key] for key in ("filePath", "file_path", "path") if key in raw]
+    if not paths:
+        return None
+    for path in paths:
+        if not isinstance(path, str) or not Path(path).is_absolute():
+            return None
+        target = Path(path).resolve()
+        if target != console / "AGENTS.md" and not (
+                target.parent == console / "agents" and target.suffix == ".md"):
+            return None
+    return next((option.get("optionId") for option in params.get("options") or []
+                 if option.get("kind") == "allow_once"), None)
+
+
 class VibeAcp(Watched):
     """The Vibe ACP session layer (`vibe-acp` over stdio, standard ACP protocol v1).
 
@@ -1058,6 +1086,9 @@ class VibeAcp(Watched):
                            if str(option.get("kind", "")).startswith("reject")), None)
             outcome = ({"outcome": "selected", "optionId": reject.get("optionId", "")}
                        if reject else {"outcome": "cancelled"})
+            allowed = profile_read_option(message.get("params") or {})
+            if allowed:
+                outcome = {"outcome": "selected", "optionId": allowed}
         self.client.transport.send({"id": message["id"], "result": {"outcome": outcome}})
 
     @staticmethod

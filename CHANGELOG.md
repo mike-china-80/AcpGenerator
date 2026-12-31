@@ -13,6 +13,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed (v2.9.10, review of run 804a21a90a58)
 
+- On another project, Vibe's plan and review steps can read the console's role profiles; every
+  other permission request is still refused (`R-OG-24.4`).
+- A plan heading such as `Required-role gaps` is no longer read as an undeclared increment, which
+  failed `plan-review` on every attempt (`R-OG-81.2`).
 - A target project without a `VERSION` file gets one, committed on the task branch, instead of a
   refused delivery; a refusal about `VERSION` marks the run `delivery failed` (`R-OG-24.5`).
 - Vibe's card reads the signed-in plan, its percentage, reset date and pay-as-you-go state: the
