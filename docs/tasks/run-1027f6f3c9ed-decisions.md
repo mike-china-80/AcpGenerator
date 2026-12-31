@@ -71,3 +71,8 @@
   Answer: Auto-resolved per team_lead rule 6 with determining rules cited (REFUSAL_EGRESS bridge.py:203, R-OG-10.7, R-OG-6.2; persona = theme picker per rule 3 UX/UI endorsement); recorded as auto, not posed — confirmed by the plan-review subagent.
 - Question: Any unresolved material decision or required-role gap that should make this plan-review fail?
   Answer: No. In dev (rule 10) nothing blocks: dba_dwh_specialist recorded no-impact; the measured vibe /usage form and the ITSO §1 vuln-intel are recorded as reservations with owners (T1 first act; integration review), not operator questions.
+
+## Questions to the Project Lead: validate
+
+- Question: In phase dev, when every approved acceptance criterion has concrete evidence but the suite cannot be re-executed in the validate environment and remaining findings are dev-accepted reservations, should validate return ok=true with remaining=[] or does any rule require ok=false?
+  Answer: ok=true with remaining=[] — team_lead rule 10 (nothing blocks in dev), rule 12 / R-OG-46.3 (concluded-without-re-run stated in OUTCOME, evidence of record carried from implement), dev-phase closure of results accepted with reservations; only an undelivered increment or an evidence-less blocker would force ok=false.
