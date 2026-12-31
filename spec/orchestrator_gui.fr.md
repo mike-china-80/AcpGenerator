@@ -895,12 +895,15 @@ et une **phase** est la colonne `phase` du run, `dev` ou `prod`.
   la source de chaque rôle.
 - R-OG-24.5 Pour un projet cible autre que celui de la console, la version de
   livraison SHALL être lue dans un fichier `VERSION` à la racine du projet
-  (`vX.Y.Z` ou `X.Y.Z`), et un fichier absent ou mal formé SHALL arrêter la
-  livraison avant toute fusion par une erreur codée qui nomme le fichier. L'autorité
+  (`vX.Y.Z` ou `X.Y.Z`), et un fichier mal formé SHALL arrêter la livraison avant
+  toute fusion par une erreur codée qui nomme le fichier. Un fichier absent SHALL
+  être créé et commité seul sur la branche de tâche avant la fusion, sa version
+  prise du `release vX.Y.Z` de la demande, sinon du nom de la branche, sinon du
+  correctif suivant le plus haut tag `vX.Y.Z`, sinon `v0.1.0`. L'autorité
   de R-OG-25, son blob pin et la barrière de spécification ne s'appliquent qu'au
   dépôt de la console et ne sont jamais exigés d'un projet cible. *Check* : un
-  projet avec `VERSION` livre cette version ; un projet sans elle, ou avec
-  `latest`, s'arrête avant la fusion ; le test du pin est inchangé pour le dépôt de
+  projet avec `VERSION` livre cette version ; un projet sans elle reçoit le fichier,
+  dans chacun des quatre cas ; un projet avec `latest` s'arrête avant la fusion ; le test du pin est inchangé pour le dépôt de
   la console.
 - R-OG-24.6 La note de tâche, le plan et la note de version d'un run sur un projet
   cible SHALL être écrits dans ce projet, sous `docs/tasks/`, `docs/plans/` et

@@ -13,6 +13,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed (v2.9.10, review of run 804a21a90a58)
 
+- A target project without a `VERSION` file gets one, committed on the task branch, instead of a
+  refused delivery; a refusal about `VERSION` marks the run `delivery failed` (`R-OG-24.5`).
 - Vibe's card reads the signed-in plan, its percentage, reset date and pay-as-you-go state: the
   console now names the `cli` entrypoint, without which Vibe answered for an API key. An API plan
   reads `this client reports no usage`, not `the source could not be read` (`R-OG-96.4`).

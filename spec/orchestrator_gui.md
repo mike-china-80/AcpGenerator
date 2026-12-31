@@ -972,11 +972,15 @@ and a **phase** is the run's own `phase` column, `dev` or `prod`.
   of each role.
 - R-OG-24.5 For a target project other than the console's own, the release version
   SHALL be read from a `VERSION` file at the project's root (`vX.Y.Z` or `X.Y.Z`),
-  and a missing or malformed file SHALL stop the delivery before any merge with a
-  coded error naming the file. The authority of R-OG-25, its blob pin and the
+  and a malformed file SHALL stop the delivery before any merge with a coded error
+  naming the file. A missing file SHALL be created and committed alone on the task
+  branch before the merge, its version taken from the request's `release vX.Y.Z`,
+  else the branch name, else the patch after the highest `vX.Y.Z` tag, else
+  `v0.1.0`. The authority of R-OG-25, its blob pin and the
   specification gate apply to the console's own repository only and are never
   required of a target project. *Check:* a project with `VERSION` delivers that
-  version; a project without it, or with `latest`, stops before the merge; the pin
+  version; a project without it gets the file, in each of the four cases; one with
+  `latest` stops before the merge; the pin
   test is unchanged for the console's repository.
 - R-OG-24.6 The task note, the plan and the release note of a run on a target
   project SHALL be written in that project, under `docs/tasks/`, `docs/plans/` and
