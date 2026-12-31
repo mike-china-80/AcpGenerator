@@ -131,6 +131,7 @@ choisit un agent et un modèle par étape (R-OG-20).
 
 | Version | Date | Changement |
 | --- | --- | --- |
+| `v2.9.10` | 2026-12-31 | La demande de la version v2.9.10 : le bloc `acp-tasks` est décrit une fois avec un exemple littéral, la porte du plan-review lance l'analyseur et une étape s'arrête après 3 échecs identiques (R-OG-95, amende R-OG-81), l'usage vient d'une seule fonction avec une valeur ou une raison fermée partout (R-OG-96, amende R-OG-89), une livraison faite à la main est enregistrée (R-OG-97, amende R-OG-85), une étape en lecture seule ne bloque jamais la livraison (R-OG-98, amende R-OG-83), et une étape incertaine peut changer de modèle avec accusé (R-OG-99, amende R-OG-91.2). |
 | `v2.9.9` | 2026-12-31 | La demande de la version v2.9.9 : l'utilisation de Vibe est lue depuis le `/usage` de son propre CLI dans la forme non interactive mesurée d'abord, avec le `account/read` du serveur d'application comme repli dans la source, et la phrase de l'absence de lecture ne blame plus le CLI quand il porte `/usage` (amende R-OG-52.3, R-OG-89.1), les pages sondées portent une bannière d'attention quand le nombre de questions ouvertes d'un run passe de zéro (R-OG-92), et une carte Alertes par événement règle écran et son pour chacun des quatre événements (R-OG-93) ; les personas de mascotte et les actions distantes façon Telegram des forks WaveMascot ne sont délibérément pas portés (R-OG-94). |
 | `v2.9.8` | 2026-12-28 | La demande de la version v2.9.8 : le processus git de la livraison reçoit les variables Windows dont git a besoin et un run dont la livraison a échoué se lit `completed, delivery failed` (R-OG-85), Lecture rejoue tout le run dans la vue 3D (R-OG-86), la page d'une étape pagine ses transcriptions côté serveur (R-OG-87), la console est prouvée sur un autre projet git (R-OG-88), l'utilisation n'est jamais affichée vide (R-OG-89), un plan ne donne jamais à une tâche un fichier que la console ne fusionne pas (R-OG-90), et l'agent et le modèle d'une étape qui n'a pas tourné se changent par une commande auditée (R-OG-91). Amende R-OG-20.3, 29.2, 52, 57, 63.4, 69, 81 et 83. |
 | `v2.9.7` | 2026-12-28 | La demande de la version v2.9.7 : le plan déclare ses tâches dans un bloc `acp-tasks` et plan-review rejette un plan à plusieurs increments qui ne déclare ni bloc ni fichier série partagé (R-OG-81), une délégation helper est étiquetée `helper (<type>)` au lieu de `unidentified` (R-OG-82), une livraison échouée marque le run `delivery failed` et affiche la commande de nouvelle tentative et le commit en attente (R-OG-83), et la vue 3D est une vraie scène WebGL2 avec la vue SVG en repli (R-OG-84). Amende R-OG-19.4, 23.1, 29.2, 57, 63.4, 64.1, 68, 76 et 77. |
@@ -2881,3 +2882,129 @@ Nouvelle section en v2.9.9.
   reste refusé (`REFUSAL_EGRESS`) et le hub reste en GET/HEAD seulement (R-OG-10.7, R-OG-6.2).
   *Check* : la table des routes ne porte aucune nouvelle ligne mutante de hub et le refus de sortie
   est inchangé.
+
+### 95. Le bloc acp-tasks est décrit une fois, avec un exemple littéral (R-OG-95)
+
+Source : demande de la version v2.9.10, point 1 (leçons R-OG-L12, R-OG-L3). Le run e3e23116f488 a
+échoué 24 fois au `plan-review` avec « the acp-tasks block must be a non-empty JSON list » : deux
+modèles écrivaient `{"tasks": [...]}` sans qu'on leur dise pourquoi c'était refusé, car aucune
+instruction lue par un modèle ne porte d'exemple. Cette section amende R-OG-81. Nouvelle en v2.9.10.
+
+- R-OG-95.1 L'analyseur DOIT accepter le bloc `acp-tasks` comme liste JSON nue d'objets tâche, ou
+  comme objet à la seule clé `tasks` portant cette liste, et DOIT refuser toute autre clé en
+  nommant les deux formes acceptées. Tout endroit qui dit à un modèle d'écrire le bloc (les prompts
+  `plan` et `plan-review`, `agents/developer.md`, `agents/team_lead.md`) DOIT porter cet exemple
+  littéral, issu d'une constante partagée (`TASKS_BLOCK_EXAMPLE`) :
+
+  ```acp-tasks
+  [
+    {"id": "T1", "depends_on": [], "files": ["src/a.py", "tests/test_a.py"]},
+    {"id": "T2", "depends_on": ["T1"], "files": ["docs/a.md"]}
+  ]
+  ```
+
+  *Check* : un test échoue si l'un de ces endroits n'a pas l'exemple, si l'exemple diffère de ce
+  bloc, ou si `parse_tasks` ne le relit pas en deux tâches ; `{"tasks": [...], "x": 1}` est refusé.
+- R-OG-95.2 Le prompt du `plan-review` DOIT dire au relecteur que le verdict de l'analyseur de la
+  console tranche et qu'il NE DOIT PAS déclarer le plan « validated » sur sa seule parole. La
+  console DOIT lancer `parse_tasks` et `validate_plan_coverage` sur le plan avant d'accepter le
+  résultat de la revue, et DOIT placer le refus exact devant le modèle à la reprise. *Check* : une
+  revue factice qui écrit la mauvaise forme est refusée avec le texte de l'analyseur, et le prompt
+  de reprise porte ce texte.
+- R-OG-95.3 Une étape DOIT s'arrêter après 3 échecs identiques (le texte du résultat normalisé,
+  chemins et horodatages retirés), avec `stopped after 3 identical failures: <résultat cité>` ; un
+  texte différent remet le compte à zéro, et l'arrêt est indépendant de `--max-retries`. *Check* :
+  un modèle factice qui écrit toujours la mauvaise forme reçoit un texte de refus, des reprises à
+  1 et 2, et s'arrête à 3, jamais 24 ; un échec différent remet le compte à zéro.
+
+### 96. L'usage vient d'une seule fonction, partout (R-OG-96)
+
+Source : demande de la version v2.9.10, point 2 (leçon R-OG-L13). « vibe usage not reported », un
+usage vide ou contradictoire sur Providers et Launch, et codex « 100% used » avec une date de remise
+à zéro invérifiable ont survécu à v2.9.8. Cette section amende R-OG-89. Nouvelle en v2.9.10.
+
+- R-OG-96.1 Tout endroit qui montre ou lit un usage DOIT appeler l'unique fonction d'usage
+  (`views_json.usage_state` ou son successeur) : la page Providers (carte et détails), la page
+  Launch, la page Ollama, la page du run, les routes JSON et la CLI (`python -m orchestration
+  usage`). Un endroit qui ne montre aucun usage (l'en-tête, la liste des runs, la carte, Consult,
+  là où le code n'en montre pas) DOIT le dire dans la note de tâche plutôt que d'en mettre un en
+  forme. *Check* : un balayage statique de `orchestration/**/*.py` et de `web/assets/app.js` échoue
+  quand un endroit met un usage en forme lui-même (la fonction et le code d'usage de jetons de
+  `transcripts.py` forment la liste autorisée) ; un endroit planté le fait rougir ; un test de page
+  servie ou de CLI par endroit.
+- R-OG-96.2 Une lecture DOIT être une valeur (pourcentage utilisé, fenêtre, date de remise à zéro,
+  nom du plan, état du pay-as-you-go) ou l'une des raisons fermées, chacune d'une phrase : `this
+  client reports no usage`, `not installed`, `not signed in`, `the source could not be read: <quelle,
+  pourquoi>`, `older than <durée>` ; jamais une ligne vide ni `not reported` seul. *Check* : des
+  fixtures de chacun de claude, codex, agy, vibe et ollama (et des cartes openrouter, qwen et kimi)
+  dans chaque état (rapporté, aucun, déconnecté, illisible, périmé), lues sur cette machine sous
+  `tests/fixtures/usage/<client>-<version>.txt` avec la source et la version du client, ou `not
+  run: <raison>` ; aucun chiffre n'est inventé.
+- R-OG-96.3 Chaque lecture DOIT montrer son âge et se rafraîchir sur Test et sur « Read usage » ;
+  une lecture de plus d'un jour DOIT dire `stale`. Une valeur qui épuise une fenêtre DOIT montrer la
+  date de remise à zéro dans le fuseau de l'opérateur et ce que la console en fait (l'arrêt sur
+  limite d'usage, R-OG-37, R-OG-38). *Check* : un âge périmé, une date de remise à zéro dans un
+  fuseau non UTC et le cas des 100 % lisent chacun le texte indiqué sur la page servie ; une capture
+  de Providers, Launch et de la page du run est lue.
+- R-OG-96.4 Vibe DOIT montrer son nom de plan et son état de pay-as-you-go à côté de
+  `Authentication api_key` quand les deux sont vrais ; Ollama DOIT montrer ses modèles locaux, l'état
+  du conteneur et le contexte réellement servi, pas un pourcentage. *Check* : la fixture Vibe lit
+  `plan` et `pay-as-you-go` ; la fixture Ollama lit les modèles et le contexte servi.
+- R-OG-96.5 Une fixture NE DOIT porter ni identifiant de compte, courriel, organisation, jeton,
+  chemin personnel absolu, identifiant de session, horodatage exact ni identifiant de remise à zéro ;
+  l'écrivain de masquage est une liste autorisée. *Check* : un balayage de `tests/fixtures/usage/`
+  pour chacun d'eux échoue sur une fuite plantée.
+
+### 97. Une livraison faite à la main est enregistrée (R-OG-97)
+
+Source : demande de la version v2.9.10, point 3 (leçon R-OG-L10). Le run 1027f6f3c9ed (v2.9.9) a été
+fusionné et étiqueté à la main et se lisait toujours « delivery failed ». Cette section amende
+R-OG-85. Nouvelle en v2.9.10.
+
+- R-OG-97.1 Une livraison achevée par `deliver` ou tout autre chemin DOIT effacer `completed,
+  delivery failed` et son erreur de livraison. *Check* : un run semé en échec, livré par un
+  bouchon, ne se lit plus en échec dans la liste, sur la page du run, dans la CLI ni dans la route
+  JSON.
+- R-OG-97.2 Un run en `delivery failed` dont le commit en attente est un ancêtre de la branche par
+  défaut DOIT se lire `completed, delivered by hand`, avec le détail `merged as <sha court> outside
+  the console`, dans un badge neutre (pas rouge) ; la console DOIT le décider par `git merge-base
+  --is-ancestor` sur le dépôt, jamais d'après une valeur fournie par le run. Un run dont le commit
+  n'est pas fusionné, ou dont le commit manque, garde l'échec et sa commande de reprise. *Check* :
+  un vrai dépôt git temporaire avec les cas fusionné, non fusionné et commit manquant ; une valeur
+  fournie par le run est ignorée ; une capture de la liste et de la page du run est lue.
+
+### 98. Une étape en lecture seule ne bloque jamais la livraison (R-OG-98)
+
+Source : demande de la version v2.9.10, point 4 (leçon R-OG-L11). La livraison du run 1027f6f3c9ed a
+été refusée à cause de `docs/plans/run-<id>-review.md` et `-validate.md`, non suivis parce que ces
+étapes tournent en lecture seule avec git refusé. Cette section amende R-OG-83. Nouvelle en v2.9.10.
+
+- R-OG-98.1 Après le passage d'une étape `review` ou `validate`, la console DOIT commiter le fichier
+  de rapport de cette étape sur la branche de tâche, par un chemin explicite (l'identifiant du run
+  validé en hexadécimal ; pas de `git add -A`), pour que l'arbre soit propre et que la livraison
+  n'échoue pas pour lui. *Check* : une étape de revue factice qui écrit son rapport sans pouvoir
+  commiter laisse un arbre propre et une livraison qui réussit ; seuls les fichiers de rapport sont
+  commités.
+- R-OG-98.2 Quand l'arbre est encore sale à la livraison, le refus DOIT lister les fichiers, nommer
+  l'étape qui a écrit chacun et donner l'unique commande qui les commite. *Check* : un arbre sale
+  semé affiche les fichiers, les étapes et la commande.
+
+### 99. Une étape incertaine peut changer de modèle, avec accusé (R-OG-99)
+
+Source : demande de la version v2.9.10, point 5. Pour faire passer le run e3e23116f488 de mistral à
+sonnet, l'opérateur a dû marquer tout le run échoué, car `retry --agent --model` refuse une étape
+incertaine. Cette section amende R-OG-91.2. Nouvelle en v2.9.10.
+
+- R-OG-99.1 L'agent et le modèle d'une étape incertaine DOIVENT pouvoir être changés par la même
+  commande auditée et la même action de page que R-OG-91.1, à condition que l'opérateur reconnaisse
+  les effets partiels : la CLI exige `--acknowledge-uncertain`, et la confirmation de la page est
+  titrée `This step may have partly run`, dit que des fichiers ou des commits peuvent déjà exister et
+  ne sont pas défaits, et n'active son bouton de confirmation qu'une fois `I accept partial effects`
+  coché, Cancel ayant le focus par défaut. La ligne d'audit DOIT enregistrer l'accusé ; la console NE
+  DOIT PAS l'accuser à la place de l'opérateur, et DOIT refuser un modèle inconnu ou une étape non
+  incertaine. *Check* : une étape incertaine sans l'option est refusée et rien ne change ; avec elle
+  la paire change et une ligne d'audit porte les deux paires et l'accusé ; une capture de la
+  confirmation est lue.
+- R-OG-99.2 R-OG-91.2 tient pour le reste : une étape en cours, une étape passée et une étape à
+  tentative vivante DOIVENT être refusées avec une raison claire qui ne change rien. *Check* :
+  chaque état est permis ou refusé comme indiqué.
