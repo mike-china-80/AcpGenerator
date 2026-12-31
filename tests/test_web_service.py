@@ -1269,7 +1269,7 @@ class EntryPointTests(unittest.TestCase):
         self.assertEqual(
             bridge.ACTIONS,
             ("control", "rotate", "launch", "usage", "provider", "model", "catalogue", "consult",
-             "project"),
+             "project", "alerts"),
         )
         with mock.patch.object(bridge, "family_available", return_value=False), \
              redirect_stderr(io.StringIO()):
