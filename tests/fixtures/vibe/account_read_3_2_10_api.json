@@ -1,0 +1,14 @@
+{
+  "id": 3,
+  "result": {
+    "account": {
+      "status": "ready",
+      "plan": {
+        "kind": "api",
+        "name": "FREE",
+        "title": "Free"
+      },
+      "budget": null
+    }
+  }
+}

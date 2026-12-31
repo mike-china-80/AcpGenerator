@@ -2855,8 +2855,11 @@ survived v2.9.8. This section amends R-OG-89. New in v2.9.10.
   on the served page; a screenshot of Providers, Launch and the run page is read.
 - R-OG-96.4 Vibe SHALL show its plan name and pay-as-you-go state beside `Authentication api_key`
   when both are true; Ollama SHALL show its local models, the container state and the context
-  actually served, not a percent. *Check:* the Vibe fixture reads `plan` and `pay-as-you-go`; the
-  Ollama fixture reads the models and the served context.
+  actually served, not a percent. The console SHALL name itself to Vibe's app server with the
+  `cli` entrypoint, so it reads the credential the operator's own `vibe` uses; an API plan, which
+  has no allowance, SHALL read `this client reports no usage`. *Check:* the Vibe fixture reads
+  `plan` and `pay-as-you-go`; a stub app server receives the `cli` entrypoint; an API-plan answer
+  gives that reason; the Ollama fixture reads the models and the served context.
 - R-OG-96.5 A fixture SHALL hold no account id, email, organisation, token, absolute home path,
   session id, exact timestamp or reset identifier; the masking writer is an allowlist. *Check:* a
   scan of `tests/fixtures/usage/` for each of those fails on a planted leak.

@@ -2954,8 +2954,11 @@ usage vide ou contradictoire sur Providers et Launch, et codex « 100% used » a
   de Providers, Launch et de la page du run est lue.
 - R-OG-96.4 Vibe DOIT montrer son nom de plan et son état de pay-as-you-go à côté de
   `Authentication api_key` quand les deux sont vrais ; Ollama DOIT montrer ses modèles locaux, l'état
-  du conteneur et le contexte réellement servi, pas un pourcentage. *Check* : la fixture Vibe lit
-  `plan` et `pay-as-you-go` ; la fixture Ollama lit les modèles et le contexte servi.
+  du conteneur et le contexte réellement servi, pas un pourcentage. La console DOIT se présenter à
+  l'app server de Vibe avec l'entrypoint `cli`, afin de lire l'identifiant qu'utilise le `vibe` de
+  l'opérateur ; un plan API, sans allocation, DOIT se lire `this client reports no usage`. *Check* :
+  la fixture Vibe lit `plan` et `pay-as-you-go` ; un app server factice reçoit l'entrypoint `cli` ;
+  une réponse de plan API donne cette raison ; la fixture Ollama lit les modèles et le contexte servi.
 - R-OG-96.5 Une fixture NE DOIT porter ni identifiant de compte, courriel, organisation, jeton,
   chemin personnel absolu, identifiant de session, horodatage exact ni identifiant de remise à zéro ;
   l'écrivain de masquage est une liste autorisée. *Check* : un balayage de `tests/fixtures/usage/`

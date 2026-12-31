@@ -13,6 +13,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed (v2.9.10, review of run 804a21a90a58)
 
+- Vibe's card reads the signed-in plan, its percentage, reset date and pay-as-you-go state: the
+  console now names the `cli` entrypoint, without which Vibe answered for an API key. An API plan
+  reads `this client reports no usage`, not `the source could not be read` (`R-OG-96.4`).
 - A step stops at 3 identical console refusals whatever the model writes under them, counted per
   step (`R-OG-95.4`).
 - Usage reads the same everywhere: one reset per window, closed reasons, `Test` reads it, the run

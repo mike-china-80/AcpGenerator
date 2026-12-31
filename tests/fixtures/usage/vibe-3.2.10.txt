@@ -1,0 +1,4 @@
+source: vibe-app-server account/read, entrypoint cli
+client version: 3.2.10
+host: linux
+Monthly allowance: 5% used; plan Pro; pay-as-you-go off
