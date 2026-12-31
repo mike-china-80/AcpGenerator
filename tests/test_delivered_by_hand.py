@@ -11,8 +11,9 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from orchestration import views
+from orchestration import delivery, views
 from orchestration.state import Store
 from orchestration.web import views_json
 
@@ -121,6 +122,10 @@ class TheSurfaces(Base):
         states = [row["state"] for row in rows[0]] if isinstance(rows, tuple) else [r["state"] for r in rows]
         self.assertEqual(states, [BY_HAND])
 
+    def test_the_completed_tile_counts_it(self):
+        overview = views_json.runs_overview([{"id": "x", "state": BY_HAND, "duration": None, "questions": 0}])
+        self.assertEqual((overview["completed"], overview["failed"]), (1, 0))
+
     def test_the_run_page_has_a_neutral_badge_and_the_detail_line(self):
         from orchestration.web import server
 
@@ -134,6 +139,37 @@ class TheSurfaces(Base):
         failure_rules = [rule for rule in css.split("}") if FAILED in rule]
         self.assertTrue(failure_rules)
         self.assertFalse([rule for rule in failure_rules if BY_HAND in rule])
+
+
+class TheMergeCommitAndTheRecordedFailure(Base):
+    def test_a_later_merge_does_not_change_the_merge_commit_shown(self):
+        self.fail_delivery()
+        first = self.merge_by_hand()
+        git(self.repo, "checkout", "-q", "-b", "task/v10", "main")
+        git(self.repo, "commit", "-q", "--allow-empty", "-m", "later work")
+        git(self.repo, "checkout", "-q", "main")
+        git(self.repo, "merge", "-q", "--no-ff", "-m", "Merge task/v10", "task/v10")
+        self.assertEqual(views.delivered_by_hand(self.store, self.store.run(self.run_id))["merged_as"], first[:7])
+
+    def test_a_multi_line_reason_keeps_its_waiting_commit(self):
+        reason = "Uncommitted changes in the worktree:\n  a.md\n  b.md"
+        self.store.set_delivery_error(self.run_id, f"{reason}\n{views.WAITING_COMMIT_MARK}{self.tip}")
+        self.assertEqual(views.delivery_failure(self.store.run(self.run_id))["commit"], self.tip)
+        self.merge_by_hand()
+        self.assertEqual(views.run_state(self.store, self.run_id)[0], BY_HAND)
+
+    def test_a_release_that_was_never_published_stays_failed(self):
+        self.store.set_delivery_error(
+            self.run_id, "release publication failed for v9.0.0: push refused\n"
+            f"{views.WAITING_COMMIT_MARK}{self.tip}")
+        self.merge_by_hand()
+        self.assertEqual(views.run_state(self.store, self.run_id)[0], FAILED)
+
+    def test_git_runs_through_the_hardened_launcher(self):
+        self.fail_delivery()
+        with mock.patch.object(delivery, "default_git", side_effect=delivery.DeliveryError("x")) as launcher:
+            self.assertEqual(views.run_state(self.store, self.run_id)[0], FAILED)
+        self.assertTrue(launcher.called)
 
 
 class ASuccessfulDeliverClearsTheMark(Base):

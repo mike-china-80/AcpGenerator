@@ -799,6 +799,15 @@ def run_control(root, request):
                 store.run(run_id)
             except WorkflowError:
                 return {"code": UNKNOWN_RUN, "reason": "Unknown run."}
+            if isinstance(model, str) and model:
+                # `R-OG-99.1`: an unknown model is refused before anything changes.
+                chosen = next((row for row in store.steps(run_id) if row["name"] == step), None)
+                refusal = ""
+                if chosen is not None and chosen["status"] in ("failed", "pending", "uncertain"):
+                    kind = agent or chosen["agent"] or store.run(run_id)["kind"]
+                    refusal = catalogue_refusal(Path(root), {step: (kind, model)})
+                if refusal:
+                    return {"code": DECLINED, "reason": refusal}
             try:
                 with store.lock(run_id):
                     old, new = store.set_step_choice(
@@ -3076,7 +3085,10 @@ def provider_action(root, request, spawn=None, resolve=None, home=None):
         return {"code": NO_VALUE, "reason": missing}
     if verb == "update":
         return start_client_update(root, slug, resolve=resolve, home=home)
-    return test_models(root, slug, spawn=spawn, resolve=resolve, home=home)
+    reply = test_models(root, slug, spawn=spawn, resolve=resolve, home=home)
+    # `R-OG-96.3`: a test reads the usage again too, with its own age.
+    probe_usage(root, {"provider": slug, "confirm": True}, spawn=spawn, home=home, resolve=resolve)
+    return reply
 
 
 #: `R-OG-79.1`: each client's own update command, by provider. The executable is resolved on

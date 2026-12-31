@@ -97,6 +97,40 @@ class ADifferentFailureResetsTheCount(unittest.TestCase):
         self.assertIn("B", stop_line)
 
 
+class AConsoleRefusalIsComparedOnItsOwnLines(unittest.TestCase):
+    def test_reworded_prose_under_the_same_refusal_still_stops_at_three(self):
+        results = [f"{REFUSAL}\nThe reviewer says it differently, take {n}." for n in range(1, 9)]
+        code, out, calls = drive(self, results)
+        self.assertEqual((code, calls), (1, 3), out)
+        self.assertIn(STOP, out)
+
+
+class TheCountIsPerStep(unittest.TestCase):
+    def test_a_fix_loop_through_a_passing_implement_still_stops_at_three(self):
+        root = Path(tempfile.mkdtemp(prefix="acp-identical-"))
+        self.addCleanup(shutil.rmtree, root, True)
+        (root / "AGENTS.md").write_text("# agents\n", encoding="utf-8")
+        store = Store(root / ".acp-orchestrator")
+        self.addCleanup(store.close)
+        run_id = store.create("vibe", "a request", [("implement", []), ("review", [])], phase="prod")
+        args = types.SimpleNamespace(
+            run=run_id, action="start", max_retries=20, acknowledge_uncertain=False,
+            no_deliver=True, stdin=False, max_limit_wait=0)
+        reviews = []
+
+        def stub(store, workspace, run, step, attempt_id, operator_answers=None):
+            if step["name"] == "implement":
+                return "passed", "ok", []
+            reviews.append(attempt_id)
+            return "failed", "the same finding", []
+
+        out = io.StringIO()
+        with mock.patch.object(main_module, "execute_step", stub), contextlib.redirect_stdout(out):
+            code = main_module.run_steps(store, root, args)
+        self.assertEqual((code, len(reviews)), (1, 3), out.getvalue())
+        self.assertIn(STOP, store.history(run_id, "review")[-1]["result"])
+
+
 class APassingStepIsUnaffected(unittest.TestCase):
     def test_a_step_that_passes_on_the_third_attempt_passes(self):
         root = Path(tempfile.mkdtemp(prefix="acp-identical-"))

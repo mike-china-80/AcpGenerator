@@ -436,7 +436,11 @@ _WINDOWS_PATH_RE = re.compile(r"[A-Za-z]:[\\/](?:[^\s'\"<>|]+)")
 _POSIX_PATH_RE = re.compile(r"(?<![\w:.-])/(?:[\w.-]+/)*[\w.-]+")
 
 
-def sanitize_reason(text, limit=500):
+#: The first words of a failure that happened after the merge was published.
+RELEASE_FAILED_MARK = "release publication failed for "
+
+
+def sanitize_reason(text, limit=2000):
     """The coded, sanitized reason a failed delivery stores and prints (decision D-12).
 
     The git child's own words keep their gist - what failed and why stays
@@ -669,12 +673,18 @@ def record_report(workspace, run, step, status, git_fn=None, log=print):
         return None
     relative = Path("docs") / "plans" / f"run-{run_id}-{step}.md"
     name = relative.as_posix()
-    if not (Path(workspace) / relative).is_file():
+    path = Path(workspace) / relative
+    if not path.is_file() or path.is_symlink():
         return None
     git = git_fn or default_git
     try:
         if not current_task_branch(workspace, git):
             return None
+        # The agent wrote this file: a token or a home path it quoted is not committed.
+        text = path.read_bytes().decode("utf-8", errors="replace")
+        redacted = transcripts.redact_text(text)
+        if redacted != text:
+            path.write_bytes(redacted.encode("utf-8"))
         git(workspace, "add", "--", name)
         if git(workspace, "diff", "--cached", "--quiet", "--", name, check=False).returncode:
             message = ["commit", "-m", f"docs(plan): run {run_id}, {step} report", "--", name]
@@ -693,8 +703,15 @@ def record_report(workspace, run, step, status, git_fn=None, log=print):
     return relative
 
 
+_SAFE_PATH_RE = re.compile(r"(?!-)[A-Za-z0-9._/-]+")
+
+
 def unclean_tree_refusal(porcelain):
-    """The delivery refusal for an unclean tree: the files, the step that wrote each, one command."""
+    """The delivery refusal for an unclean tree: the files, the step that wrote each, one command.
+
+    The operator pastes the command into a shell, so it names step reports only (their names are
+    fixed: nothing an agent chose reaches the shell). Any other file is listed and left to them.
+    """
 
     paths = []
     for line in porcelain.splitlines():
@@ -703,11 +720,18 @@ def unclean_tree_refusal(porcelain):
             if path:
                 paths.append(path)
     lines = ["Uncommitted changes in the worktree; commit them on the task branch first:"]
+    reports = []
     for path in paths:
         match = _REPORT_PATH_RE.fullmatch(path)
-        lines.append(f"  {path}  ({'written by the ' + match.group(2) + ' step, which runs read-only' if match else 'not a step report'})")
-    joined = " ".join(paths)
-    lines.append(f'Commit them with one command: git add -- {joined} && git commit -m "docs: commit step files" -- {joined}')
+        if match:
+            reports.append(path)
+        shown = path if _SAFE_PATH_RE.fullmatch(path) else repr(path)
+        lines.append(f"  {shown}  ({'written by the ' + match.group(2) + ' step, which runs read-only' if match else 'not a step report'})")
+    if reports:
+        joined = " ".join(reports)
+        lines.append(f'Commit the step reports with one command: git add -- {joined} && git commit -m "docs: commit step files" -- {joined}')
+    if len(reports) < len(paths):
+        lines.append("Review each file that is not a step report, then commit or remove it yourself.")
     return "\n".join(lines)
 
 
@@ -925,14 +949,19 @@ def deliver(workspace, release=None, push=True, log=print, git_fn=None, branch=N
     if release:
         if not re.fullmatch(r"v\d+\.\d+\.\d+", release):
             raise DeliveryError(f"Invalid release version: {release!r} (expected vX.Y.Z).")
-        for ref in (f"refs/heads/{release}", f"refs/tags/{release}"):
-            if git(workspace, "rev-parse", "--verify", ref, check=False).returncode == 0:
-                raise DeliveryError(f"{ref} already exists locally; refusing to overwrite it.")
-        git(workspace, "branch", release, delivered)
-        git(workspace, "tag", "-a", release, delivered, "-m", f"Release {release}")
-        if push:
-            git(workspace, "push", "origin", f"refs/heads/{release}")
-            git(workspace, "push", "origin", f"refs/tags/{release}")
+        # The merge is already published here: a failure below is marked, so that the run is
+        # not read as "delivered by hand" while its release is missing (`R-OG-97.2`).
+        try:
+            for ref in (f"refs/heads/{release}", f"refs/tags/{release}"):
+                if git(workspace, "rev-parse", "--verify", ref, check=False).returncode == 0:
+                    raise DeliveryError(f"{ref} already exists locally; refusing to overwrite it.")
+            git(workspace, "branch", release, delivered)
+            git(workspace, "tag", "-a", release, delivered, "-m", f"Release {release}")
+            if push:
+                git(workspace, "push", "origin", f"refs/heads/{release}")
+                git(workspace, "push", "origin", f"refs/tags/{release}")
+        except DeliveryError as exc:
+            raise DeliveryError(f"{RELEASE_FAILED_MARK}{release}: {exc}")
         log(f"delivery: release {release} created at {delivered[:8]} (branch + annotated tag)")
 
     log(f"delivery: {task} delivered to {integration} ({delivered[:8]})")

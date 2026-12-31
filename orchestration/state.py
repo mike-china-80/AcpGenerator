@@ -1585,10 +1585,15 @@ class Store:
 
         with self.write():
             self.run(run_id)
-            # `R-OG-85.2`: the first line is the reason; a second line may carry the
-            # waiting commit, which the cut must never drop.
-            reason, _, rest = str(message).partition("\n")
-            stored = reason[:400] + "\n" + rest[:100] if rest else reason[:500]
+            # `R-OG-85.2`: the reason may run over several lines; the last line may carry
+            # the waiting commit, which the cut must never drop. A long reason loses whole
+            # lines, so a command is never cut in half (`R-OG-98.2`).
+            reason, mark, waiting = str(message).rpartition("\nwaiting commit: ")
+            if not mark:
+                reason, waiting = waiting, ""
+            if len(reason) > 2000:
+                reason = reason[:2000].rsplit("\n", 1)[0] + "\n(the list is cut; run deliver to read all of it)"
+            stored = reason + (mark + waiting[:80] if mark else "")
             self.db.execute("UPDATE runs SET delivery_error = ? WHERE id = ?",
                             (stored, run_id))
 
@@ -1761,6 +1766,12 @@ class Store:
             # The run has ended, so its run-scoped environment grant ends with
             # it: nothing is left for a later attempt or a later worker to read.
             self.db.execute("DELETE FROM run_env WHERE run_id = ?", (run_id,))
+
+    def annotate_result(self, attempt_id, result):
+        """Replace a finished attempt's result text, for the identical-failure stop (`R-OG-95.3`)."""
+
+        with self.write():
+            self.db.execute("UPDATE attempts SET result = ? WHERE id = ?", (result, attempt_id))
 
     def finish(self, run_id, attempt_id, status, result):
         with self.write():

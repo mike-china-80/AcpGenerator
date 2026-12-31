@@ -29,7 +29,9 @@ for _entry in (REPO_ROOT, TESTS_DIR):
 import support.web_fixtures as fixtures  # noqa: E402
 from orchestration import __main__ as console  # noqa: E402
 from orchestration import bridge  # noqa: E402
+from orchestration.state import Store  # noqa: E402
 from orchestration.web import server, views_json  # noqa: E402
+from orchestration.web.reader import ReadOnlyStore  # noqa: E402
 
 PACKAGE = REPO_ROOT / "orchestration"
 FIXTURES = TESTS_DIR / "fixtures" / "usage"
@@ -279,6 +281,56 @@ class ServedPlaces(unittest.TestCase):
         with contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
             console.main(["--help"], workspace=Path(self.directory.name))
         self.assertIn("usage", out.getvalue())
+
+
+class ClosedReasonsAndTheOtherPlaces(unittest.TestCase):
+    def assertClosed(self, text):
+        self.assertTrue(text.startswith(views_json.CLOSED_REASONS), text)
+
+    def test_every_reason_starts_with_one_of_the_closed_sentences(self):
+        for name in AGENTS + CARDS:
+            with self.subTest(name):
+                self.assertClosed(views_json.usage_state(name, {})["text"])
+        for raw in ("Codex's app server answered something unreadable.", "vibe is not installed on this machine.",
+                    "Please sign in.", "Authentication: api_key."):
+            with self.subTest(raw):
+                self.assertClosed(views_json.usage_state("codex", {"openai": reading("openai", reason=raw)})["text"])
+
+    def test_a_stale_reading_without_a_figure_says_older_than(self):
+        stored = reading("openai", reason="no rate limit", read_at=stamp(timedelta(days=3)))
+        self.assertTrue(views_json.usage_state("codex", {"openai": stored})["text"].startswith("older than "))
+
+    def test_a_stored_figure_is_shown_even_where_the_client_is_absent(self):
+        stored = {"openai": reading("openai", windows=[window(40)])}
+        self.assertEqual(views_json.usage_state("codex", stored, installed=False)["kind"], "value")
+        self.assertIn("not installed", views_json.usage_state("codex", {}, installed=False)["text"])
+
+    def test_the_full_window_names_its_reset_once(self):
+        text = views_json.usage_state("codex", {"openai": reading("openai", windows=[window(100)])})["text"]
+        self.assertEqual(text.count("resets 20"), 1, text)
+
+    def test_the_run_page_draws_the_usage_of_the_agents_of_its_steps(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        store = Store(Path(directory.name) / ".acp-orchestrator")
+        self.addCleanup(store.close)
+        run_id = store.create("claude", "a request", [("plan", [])], phase="dev")
+        reading_store = ReadOnlyStore(store.directory)
+        self.addCleanup(reading_store.close)
+        html = server.render_run_page(
+            reading_store, run_id, "127.0.0.1:1", "ENFORCED",
+            workspace=Path(directory.name), root=store.directory)
+        item = re.search(r'<li data-agent-usage="claude">(.*?)</li>', html, re.S)
+        self.assertIsNotNone(item)
+        self.assertTrue(re.sub(r"<[^>]+>", "", item.group(1)).replace("claude", "", 1).strip())
+
+    def test_launch_and_the_ollama_page_say_the_same_ollama_sentence(self):
+        card = views_json.ollama({}, {}, {"version": "1", "models": [{"name": "m:1", "size": None,
+                                                                      "quantization": None}], "loaded": []})
+        sentence = views_json.usage_state("ollama", {}, ollama=card)["text"]
+        panel = server.agent_usage_panel([("ollama", True, "")], {}, ollama=card)
+        self.assertIn(server._escape(sentence), panel)
+        self.assertIn("m:1", sentence)
 
 
 # --- the real client fixtures --------------------------------------------------------------------

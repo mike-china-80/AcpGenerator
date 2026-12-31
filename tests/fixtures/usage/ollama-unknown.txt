@@ -1,4 +1,6 @@
-source: ollama (not on PATH)
+source: ollama loopback /api/tags and /api/ps
 client version: unknown
 host: linux
-not run: not installed
+models: qwen3.5:9b, gemma4:12b
+context served: no model loaded
+allowance: none (local models)

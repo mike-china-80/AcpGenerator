@@ -439,7 +439,9 @@ def main(argv=None):
     out = Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     if args.scenario == "v2910":
-        running = fixtures.RunningServer(build=v2910_build, running=False, questions=False)
+        running = fixtures.RunningServer(
+            build=v2910_build, running=False, questions=False,
+            ollama=fixtures.LoopbackOllama(fixtures.ollama_stub_answers()))
         if args.pages == ",".join(DEFAULT_PAGES):
             args.pages = ",".join(V2910_PAGES)
         if args.extra_js == "":

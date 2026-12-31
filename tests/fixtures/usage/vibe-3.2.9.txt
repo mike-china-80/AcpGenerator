@@ -1,4 +1,4 @@
-source: vibe
+source: the console's usage reader (vibe)
 client version: 3.2.9
 host: linux
-not run: /usage is handled by Vibe's terminal UI; `vibe -p /usage` only sends a model turn, and the app-server account/read needs a signed-in session this probe does not open
+not run: not signed in

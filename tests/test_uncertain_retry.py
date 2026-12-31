@@ -181,7 +181,8 @@ class PageTests(unittest.TestCase):
 
     def test_the_dialog_has_the_title_the_checkbox_and_a_disabled_confirm_until_it_is_checked(self):
         script = self.script()
-        for part in (CONFIRM_TITLE, CHECKBOX, "will not undo", "acknowledge_uncertain"):
+        for part in (CONFIRM_TITLE, CHECKBOX, "Files or commits may already exist and are not undone",
+                     "will not undo", "acknowledge_uncertain"):
             self.assertIn(part, script)
         html = self.html()
         self.assertIn('data-accept-partial', html + script, "a required checkbox gates the confirm button")

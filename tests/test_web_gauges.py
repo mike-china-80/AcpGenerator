@@ -158,7 +158,7 @@ class GaugeTests(unittest.TestCase):
             "qwen", spawn=CliStub(report="", version=""), home=EMPTY_HOME, clock=CLOCK)
         body = self.card({"qwen": reading})
         self.assertEqual(meters(body), [])
-        self.assertIn("No usage reading recorded for this provider.", body)
+        self.assertIn("the source could not be read: no usage reading is recorded yet.", body)
 
 
 class LaunchTests(unittest.TestCase):
@@ -235,7 +235,7 @@ class LaunchTests(unittest.TestCase):
 
     def test_an_agent_with_no_reading_says_why_not_bare_usage_not_reported(self):
         line = self.agent_line(self.page(), "codex")
-        self.assertIn("No usage reading recorded for this provider.", line)  # R-OG-89.1: a reason
+        self.assertIn("the source could not be read: no usage reading is recorded yet.", line)  # R-OG-89.1: a reason
         self.assertNotIn("usage not reported", line)
         self.assertNotIn("% used", line)
         self.assertNotIn("<meter", line)

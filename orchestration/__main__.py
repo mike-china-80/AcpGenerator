@@ -785,9 +785,6 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
                     if errors:
                         status = "failed"
                         result = "\n".join(errors + ([result] if result else []))
-                if step["name"] in delivery_module.REPORT_STEPS and status != "stopped":
-                    # `R-OG-98`: a read-only step cannot commit its report; the console does.
-                    delivery_module.record_report(child_workspace, run, step["name"], status)
                 if step["name"] != "implement" and status != "stopped":
                     outcome = parse_outcome(getattr(agent, "last_message", ""))
                     delivery_module.record_consultations(
@@ -802,6 +799,10 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
                     if refused and status == "passed":
                         delivery_module.record_reservation(
                             child_workspace, run, step["name"], result)
+                if step["name"] in delivery_module.REPORT_STEPS:
+                    # `R-OG-98`: a read-only step cannot commit its report; the console does,
+                    # on the final verdict, so a `dev` acceptance is covered too.
+                    delivery_module.record_report(child_workspace, run, step["name"], status)
                 return status, result, getattr(agent, "last_questions", [])
             finally:
                 if tracker is not None:
@@ -1062,9 +1063,20 @@ _VOLATILE_RE = re.compile(
 
 
 def normalized_failure(result):
-    """A failure text with paths and timestamps removed, to tell one refusal from another (`R-OG-95.3`)."""
+    """A failure text with paths and timestamps removed, to tell one refusal from another (`R-OG-95.3`).
 
-    return " ".join(_VOLATILE_RE.sub("", result or "").split())
+    A refusal the console itself wrote (the leading ``Error:`` lines of `plan_coverage_errors`)
+    is compared on those lines alone: the model's prose under them is reworded at every attempt
+    and is not part of the verdict.
+    """
+
+    lines = (result or "").splitlines()
+    refusal = []
+    for line in lines:
+        if not line.startswith("Error:"):
+            break
+        refusal.append(line)
+    return " ".join(_VOLATILE_RE.sub("", "\n".join(refusal or lines)).split())
 
 
 def run_steps(store, workspace, args):
@@ -1139,6 +1151,14 @@ def _drive_steps(store, workspace, args):
                     # `R-OG-99`: said on stdout, with the flag that lets it through; nothing changes.
                     print(Store.UNCERTAIN_CHOICE_REFUSAL.format(name=args.step), flush=True)
                     return 1
+                if args.model and chosen is not None and chosen["status"] in ("failed", "pending", "uncertain"):
+                    # `R-OG-99.1`: an unknown model is refused before anything changes.
+                    from .bridge import catalogue_refusal  # lazy: heavy import
+
+                    kind = args.agent or chosen["agent"] or store.run(run_id)["kind"]
+                    refusal = catalogue_refusal(store.directory, {args.step: (kind, args.model)})
+                    if refusal:
+                        raise WorkflowError(refusal)
                 old, new = store.set_step_choice(
                     run_id, args.step, args.agent, args.model, actor="cli",
                     acknowledge_uncertain=acknowledged)
@@ -1180,7 +1200,9 @@ def _drive_steps(store, workspace, args):
         # terminal, prompts.
         prompting = getattr(args, "stdin", False) and sys.stdin.isatty()
         retries_used = 0
-        last_failure, identical = None, 0
+        # Counted per step (`R-OG-95.3`): a fix loop passes `implement` between two identical
+        # `review` refusals, and that success says nothing about `review`.
+        failures = {}
         operator_answers = None
         escalated_for = None  # step name that already got its operator escalation
         while True:
@@ -1254,14 +1276,14 @@ def _drive_steps(store, workspace, args):
                     if status == "uncertain" and not getattr(args, "acknowledge_uncertain", False):
                         return 1
                     # `R-OG-95.3` (L3): the same failure three times in a row is not retried again.
-                    key = (step["name"], normalized_failure(result))
-                    identical = identical + 1 if key == last_failure else 1
-                    last_failure = key
+                    text = normalized_failure(result)
+                    last_text, identical = failures.get(step["name"], (None, 0))
+                    identical = identical + 1 if text == last_text else 1
+                    failures[step["name"]] = (text, identical)
                     if identical >= IDENTICAL_FAILURE_LIMIT:
-                        print(
-                            f"{step['name']}: stopped after {IDENTICAL_FAILURE_LIMIT} identical failures: {result}",
-                            flush=True,
-                        )
+                        stopped = f"stopped after {IDENTICAL_FAILURE_LIMIT} identical failures: {result}"
+                        store.annotate_result(attempt_id, stopped)
+                        print(f"{step['name']}: {stopped}", flush=True)
                         return 1
                     if questions and not prompting:
                         print_questions(store, run_id, attempt_id, questions)
@@ -1323,7 +1345,7 @@ def _drive_steps(store, workspace, args):
                         print_questions(store, run_id, attempt_id, questions)
                     return 1
                 if status not in ("failed", "uncertain"):
-                    last_failure, identical = None, 0
+                    failures.pop(step["name"], None)
                 if status == "stopped" or args.action == "retry":
                     return 0
 
@@ -1422,8 +1444,11 @@ def usage_command(args, workspace):
         for slug in bridge.PROVIDERS:
             bridge.probe_usage(root, {"provider": slug, "confirm": True})
     readings = views_json.usage_readings(root)
-    card = views_json.ollama({}, {}, bridge.ollama_probe())
-    rows = [views_json.usage_state(name, readings, ollama=card) for name in USAGE_CLIENTS]
+    snapshot = views_json.host_snapshot(root)
+    card = views_json.ollama(snapshot, views_json.measurements(root), bridge.ollama_probe())
+    rows = [views_json.usage_state(name, readings, ollama=card,
+                                   installed=views_json.client_installed(name, snapshot))
+            for name in USAGE_CLIENTS]
     if args.json:
         print(json.dumps([{"name": row["name"], "kind": row["kind"], "text": row["text"],
                            "age": row["age"], "stale": row["stale"]} for row in rows]))

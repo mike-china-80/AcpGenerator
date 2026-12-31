@@ -29,7 +29,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Seven test modules for items 1 to 5 (`tests/test_tasks_block_example.py` and six others).
 - `python -m orchestration usage [--refresh] [--json]` prints one line per client from the one usage
   function; `tools/shoot.py --scenario v2910` renders the screenshots of items 2, 3 and 5 (phase dev;
-  the formal text `spec/acpgen_and_monitor.spec` stays a record, the release authority is
+  the formal text `old_spec/acpgen_and_monitor.spec` stays a record, the release authority is
   `spec/orchestrator_gui.md`).
 
 ### Changed (v2.9.10, run 804a21a90a58)
@@ -44,7 +44,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (`R-OG-98`).
 - `spec/orchestrator_gui.md` and its French mirror carry the `v2.9.10` first row and sections 95
   to 99; the lessons R-OG-L10 to L13 are folded in (phase dev; Part A of
-  `spec/acpgen_and_monitor.spec` is re-documented at the end of the run, owed).
+  `old_spec/acpgen_and_monitor.spec` is re-documented at the end of the run, owed).
 - The `acp-tasks` example in the spec is no longer indented inside its list item, so it parses as
   written; the pin of the pair moved to the commit that carries it (`orchestration/pins.py`).
 

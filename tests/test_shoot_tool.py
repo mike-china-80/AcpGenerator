@@ -45,6 +45,11 @@ class OwedImagesTests(unittest.TestCase):
             removed.unlink()  # the plant
             self.assertEqual(shoot.missing_images(tmp, ["/launch"]), [str(removed)])
 
+    def test_the_v2910_scenario_owes_every_page_at_every_width(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            owed = shoot.missing_images(tmp, shoot.V2910_PAGES)
+            self.assertEqual(len(owed), len(shoot.V2910_PAGES) * len(shoot.WIDTHS))
+
     def test_the_five_reference_widths_are_the_spec_s(self):
         self.assertEqual(shoot.WIDTHS, (320, 768, 1024, 1440, 2560))
 

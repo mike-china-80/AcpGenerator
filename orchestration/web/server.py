@@ -912,7 +912,25 @@ def tasks_block(run, tasks, explanation=None):
     )
 
 
-def render_run_page(store, run_id, authority, verdict, workspace=None, root=None):
+def run_usage_panel(store, run_id, root, probe=None):
+    """The usage of the agents this run's steps use, from the one usage function (`R-OG-96.1`)."""
+
+    if not root:
+        return ""
+    run = store.run(run_id)
+    names = []
+    for step in store.steps(run_id):
+        name = step["agent"] or run["kind"]
+        if step["name"] != "approval" and name not in names:
+            names.append(name)
+    snapshot = views_json.host_snapshot(root)
+    card = views_json.ollama(snapshot, views_json.measurements(root), probe) if probe else None
+    return agent_usage_panel(
+        [(name, True, "") for name in names], views_json.usage_readings(root), ollama=card,
+        installed={name: views_json.client_installed(name, snapshot) for name in names})
+
+
+def render_run_page(store, run_id, authority, verdict, workspace=None, root=None, probe=None):
     """One run: its state, its six steps, its plan and its questions (`19.4`, `6.1`)."""
 
     resolved_workspace = workspace if workspace is not None else REPO_ROOT
@@ -957,6 +975,7 @@ def render_run_page(store, run_id, authority, verdict, workspace=None, root=None
         + inspection_block(run, detail)
         + tasks_block(store.run(run_id), detail["tasks"], detail.get("tasks_explanation"))
         + role_pairs_block(detail)
+        + run_usage_panel(store, run_id, root, probe)
         + analysis_jump_link()
         + analysis_block(overlay, FLOW["flow"])
         + '<section class="card card-plan">'
@@ -1597,7 +1616,7 @@ def allowance_warning(full, used):
     """The sentence naming a chosen agent with no allowance left, or ``""`` (`R-OG-60.1`)."""
 
     hit = [name for name in full if name in used]
-    return f"Warning: {', '.join(hit)} has no allowance left in its current window." if hit else ""
+    return views_json.ALLOWANCE_WARNING_TEMPLATE.format(agents=", ".join(hit)) if hit else ""
 
 
 def launch_summary(steps_text, defaults, full=(), used=()):
@@ -1622,7 +1641,8 @@ def launch_summary(steps_text, defaults, full=(), used=()):
         for label, value, key in rows)
     warning = allowance_warning(full, used)
     return ('<div class="summary" data-launch-summary role="group" aria-label="What will run"'
-            f' data-allowance-full="{_escape(",".join(full))}">'
+            f' data-allowance-full="{_escape(",".join(full))}"'
+            f' data-allowance-text="{_escape(views_json.ALLOWANCE_WARNING_TEMPLATE)}">'
             f'<h3>What will run</h3><dl>{items}</dl>'
             f'<p class="reason" data-allowance-warning role="status"{"" if warning else " hidden"}>'
             f"{_escape(warning)}</p></div>")
@@ -1633,7 +1653,7 @@ LAUNCH_MAX_PARALLEL = 20
 
 
 def render_launch_page(authority, verdict, service=None, root=None, roles=(),
-                       step_agents=None):
+                       step_agents=None, probe=None):
     """The launch surface (`R-OG-20.1`): five pickers, one confirmed gesture.
 
     `R-OG-20.1` asks for "a separate browser window with the launch form"; the
@@ -1663,7 +1683,11 @@ def render_launch_page(authority, verdict, service=None, root=None, roles=(),
     agents = views_json.launch_agents()
     # The stored readings only (`R-OG-36.6`): a load of this page starts no child.
     readings = views_json.usage_readings(root) if root else {}
-    usage_panel = agent_usage_panel(agents, readings)
+    snapshot = views_json.host_snapshot(root) if root else {}
+    card = views_json.ollama(snapshot, views_json.measurements(root), probe) if root and probe else None
+    usage_panel = agent_usage_panel(
+        agents, readings, ollama=card,
+        installed={name: views_json.client_installed(name, snapshot) for name, _ok, _why in agents} if root else None)
 
     def agent_options(selected):
         return "".join(
@@ -2633,17 +2657,10 @@ def agents_without_allowance(agents, readings):
     Read from the stored readings only: a load of the Launch page starts no child.
     """
 
-    full = []
-    for name, _available, _reason in agents:
-        slug = views_json.AGENT_PROVIDER.get(name)
-        summary = views_json.reading_summary(readings.get(slug), slug) if slug else None
-        best = views_json.most_consumed_window(summary) if summary else None
-        if best is not None and best[1] >= 100:
-            full.append(name)
-    return full
+    return [name for name, _available, _reason in agents if views_json.usage_exhausted(name, readings)]
 
 
-def agent_usage_panel(agents, readings):
+def agent_usage_panel(agents, readings, ollama=None, installed=None):
     """`R-OG-52.4`: the usage of each agent of the launch window, as bars (`R-OG-36.6`).
 
     The most consumed window of the agent's stored reading, drawn as every other usage
@@ -2655,15 +2672,15 @@ def agent_usage_panel(agents, readings):
 
     items = []
     for name, _available, _reason in agents:
-        state = views_json.usage_state(name, readings)
+        state = views_json.usage_state(name, readings, ollama=ollama, installed=(installed or {}).get(name))
         if state["kind"] == "reason":
             body = f'<span class="usage-none" data-usage-sentence>{_escape(state["text"])}</span>'
         else:
             window, value = state["window"], state["value"]
             body = usage_window_line(window, sentence=state["text"])
-            if value >= views_json.USAGE_WARNING_PERCENT:
-                body += ('<span class="usage-warning"> Warning: at or above 80 percent of '
-                         "this window.</span>")
+            warning = views_json.usage_warning_text(value)
+            if warning:
+                body += f'<span class="usage-warning"> {_escape(warning)}</span>'
         items.append(f'<li data-agent-usage="{_escape(name)}"><strong>{_escape(name)}</strong> {body}</li>')
     if not items:
         return ""
@@ -4151,7 +4168,7 @@ def footer(aside):
 STATE_FILTERS = (
     ("all", "All states", None),
     ("active", "Active", views_json.ACTIVE_STATES),
-    ("completed", "Completed", ("completed",)),
+    ("completed", "Completed", ("completed", views.DELIVERED_BY_HAND_STATE)),
     ("failed", "Failed", views_json.FAILED_STATES),
     ("waiting", "Waiting", views_json.WAITING_STATES),
 )
@@ -4930,6 +4947,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                 service=service_state(self.server.service),
                 root=self.server.root,
                 roles=views_json.role_ids(self.server.profiles_dir),
+                probe=bridge.ollama_probe(*self.server.ollama_endpoint),
             ))
             return
         if target == "map":
@@ -5002,6 +5020,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                     body = render_run_page(
                         store, params["id"], self.server.authority, self.server.verdict,
                         workspace=self.server.workspace, root=self.server.root,
+                        probe=bridge.ollama_probe(*self.server.ollama_endpoint),
                     )
                 elif target == "transcript":
                     asked = parse_query(self.path).get("attempt")

@@ -1304,7 +1304,8 @@
     confirmButton.disabled = false;
     if (pending.verb === "choose" && pending.uncertain) {
       text(document.getElementById("confirm-title"), "This step may have partly run");
-      text(copy, copy.textContent + " Changing the agent and model will not undo what it already did.");
+      text(copy, copy.textContent + " Files or commits may already exist and are not undone: changing the agent and model" +
+        " will not undo what it already did.");
       var holder = element("p", "", "");
       holder.setAttribute("data-partial-effects", "");
       var box = document.createElement("input");
@@ -1811,7 +1812,7 @@
     var hit = full.filter(function (agent) { return used[agent]; });
     note.hidden = hit.length === 0;
     text(note, hit.length
-      ? "Warning: " + hit.join(", ") + " has no allowance left in its current window."
+      ? (box.getAttribute("data-allowance-text") || "").replace("{agents}", hit.join(", "))
       : "");
   }
 

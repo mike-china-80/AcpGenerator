@@ -171,6 +171,21 @@ class TheUncleanTreeRefusalIsActionable(Base):
         self.assertEqual(message.count("git commit"), 1, "one command that commits them all")
         self.assertIn(f"git add -- {REPORTS['review']} {REPORTS['validate']}", message)
 
+    def test_the_command_never_names_a_hostile_or_a_non_report_file(self):
+        porcelain = "?? x;calc.exe\n?? $(id).md\n?? .env\n?? a&b\n?? " + REPORTS["review"] + "\n"
+        message = delivery.unclean_tree_refusal(porcelain)
+        command = next(line for line in message.splitlines() if "git add" in line)
+        for bad in ("calc", "$(", ".env", "&b"):
+            self.assertNotIn(bad, command)
+        self.assertIn(REPORTS["review"], command)
+
+    def test_a_token_in_a_report_is_not_committed(self):
+        token = "ghp_" + "A1b2C3d4" * 5
+        self.write(REPORTS["review"], f"quoted {token}\n")
+        self.record("review")
+        self.assertEqual(self.porcelain(), [])
+        self.assertNotIn(token, git(self.repo, "show", "HEAD:" + REPORTS["review"]))
+
     def test_a_file_that_is_not_a_report_is_listed_without_a_step(self):
         self.write("stray.txt")
         message = self.refusal()

@@ -228,8 +228,9 @@ def delivery_failure(run):
     error = run["delivery_error"] if "delivery_error" in run.keys() else None
     if not error:
         return None
-    reason, _, rest = str(error).partition("\n")
-    commit = rest[len(WAITING_COMMIT_MARK):] if rest.startswith(WAITING_COMMIT_MARK) else None
+    reason, mark, commit = str(error).rpartition("\n" + WAITING_COMMIT_MARK)
+    if not mark:
+        reason, commit = str(error), None
     return {"reason": reason, "commit": commit or None, "command": DELIVERY_RETRY_COMMAND}
 
 
@@ -239,13 +240,28 @@ DELIVERED_BY_HAND_STATE = "completed, delivered by hand"
 
 
 def _git_text(workspace, *args):
+    # The delivery's own launcher: resolved executable and minimal environment (`R-A-62`),
+    # so a `git` planted in the checkout never runs and no token is handed to the child.
+    from . import delivery
+
     try:
-        done = subprocess.run(
-            ["git", *args], cwd=str(workspace), capture_output=True, text=True,
-            encoding="utf-8", errors="replace", timeout=20, stdin=subprocess.DEVNULL)
-    except (OSError, subprocess.SubprocessError):
+        done = delivery.default_git(workspace, *args, check=False)
+    except (delivery.DeliveryError, OSError):
         return None
     return done.stdout.strip() if done.returncode == 0 else None
+
+
+def _release_published(workspace, reason, commit):
+    """Whether a release the delivery failed to publish exists now, tag and remote branch."""
+
+    from . import delivery
+
+    found = re.match(re.escape(delivery.RELEASE_FAILED_MARK) + r"(v\d+\.\d+\.\d+):", reason)
+    if not found:
+        return True
+    return all(
+        _git_text(workspace, "merge-base", "--is-ancestor", commit, ref) is not None
+        for ref in (f"refs/tags/{found.group(1)}", f"refs/remotes/origin/{found.group(1)}"))
 
 
 def delivered_by_hand(store, run):
@@ -272,8 +288,15 @@ def delivered_by_hand(store, run):
             continue
         if _git_text(workspace, "merge-base", "--is-ancestor", commit, branch) is None:
             continue
-        merge = _git_text(workspace, "log", "--merges", "--first-parent", "--ancestry-path",
-                          "--reverse", "-1", "--format=%H", f"{commit}..{branch}")
+        if not _release_published(workspace, failure["reason"], commit):
+            return None
+        # Oldest first, with no `-1`: git limits before it reverses, which would name the
+        # newest merge instead of the one that brought the commit in.
+        merges = (_git_text(workspace, "log", "--merges", "--first-parent", "--ancestry-path",
+                            "--reverse", "--format=%H", f"{commit}..{branch}") or "").split()
+        merge = merges[0] if merges else None
+        if merge and _git_text(workspace, "merge-base", "--is-ancestor", commit, merge + "^1") is not None:
+            merge = None  # the commit was already on the branch before that merge
         merged = merge or _git_text(workspace, "rev-parse", commit + "^{commit}") or commit
         return {"commit": commit, "merged_as": merged[:7], "branch": branch}
     return None

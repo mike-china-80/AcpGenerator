@@ -1,0 +1,4 @@
+source: none (card)
+client version: unknown
+host: windows
+not run: a provider card with no client; its usage is a key-status HTTP read that needs a secret

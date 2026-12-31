@@ -14,6 +14,7 @@ timestamp or reset identifier cannot reach a file. :func:`scan` is the independe
 Windows and WSL: the probe runs the client found on ``PATH`` of the host it runs on (use
 ``wsl`` or ``cmd`` to run it on the other); the host is recorded as ``host: windows|linux``.
 The openrouter, qwen and kimi cards have no client to run: they are recorded as ``not run``.
+A Windows reading is written as ``<client>-<version>.windows.txt``, beside the Linux one.
 """
 
 from __future__ import annotations
@@ -22,10 +23,13 @@ import argparse
 import datetime as dt
 import json
 import re
-import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from orchestration import bridge  # noqa: E402
 
 DEFAULT_OUT = Path(__file__).resolve().parent.parent / "tests" / "fixtures" / "usage"
 CLIENTS = ("claude", "codex", "agy", "vibe", "ollama", "openrouter", "qwen", "kimi")
@@ -219,19 +223,47 @@ def probe_codex(exe):
     return None, "the source could not be read: codex app-server account/rateLimits/read, no reply"
 
 
+def probe_console(name):
+    """The console's own reader, the one behind "Read usage", rebuilt from closed fields."""
+
+    reading = bridge.usage_reading({"agy": "google", "vibe": "mistral"}[name])
+    lines = [window_line(window.get("name"), window.get("percent"),
+                         reset_date=str(window.get("reset_at") or "")[:10])
+             for window in reading["windows"]]
+    if reading.get("plan"):
+        lines.append(plan_line(reading["plan"], {"on": True, "off": False}.get(reading.get("payg"))))
+    if lines:
+        return lines, None
+    said = str(reading.get("reason") or "").lower()
+    signed_out = any(word in said for word in ("unauthorized", "missing", "not signed in", "log in", "sign in"))
+    return None, "not signed in" if signed_out else "the source could not be read: the console's reader got no value"
+
+
 def probe(name, exe):
     if name == "claude":
         return probe_claude(exe)
     if name == "codex":
         return probe_codex(exe)
-    if name == "agy":
-        return None, "agy's usage view is interactive-only; its CLI has no non-interactive usage command (measured with --help)"
-    if name == "vibe":
-        return None, ("/usage is handled by Vibe's terminal UI; `vibe -p /usage` only sends a model turn, "
-                      "and the app-server account/read needs a signed-in session this probe does not open")
-    if name == "ollama":
-        return None, "this client reports no usage: Ollama runs models on this machine and has no allowance"
+    if name in ("agy", "vibe"):
+        return probe_console(name)
     return None, "unsupported"
+
+
+MODEL_NAME = re.compile(r"^[a-z0-9._-]{1,40}(?::[a-z0-9._-]{1,30})?$")
+
+
+def probe_ollama():
+    """The local models and the context served, from the loopback API (`R-OG-96.4`)."""
+
+    found = bridge.ollama_probe()
+    if found is None:
+        return None, "the source could not be read: Ollama on loopback does not answer"
+    names = [row["name"] for row in found["models"] if MODEL_NAME.match(row["name"])]
+    served = [f"{row['name']} {int(row['context_length'])} tokens"
+              for row in found["loaded"] if MODEL_NAME.match(row["name"])]
+    return [f"models: {', '.join(names) or 'none listed'}",
+            f"context served: {', '.join(served) or 'no model loaded'}",
+            "allowance: none (local models)"], None
 
 
 def read_one(name):
@@ -240,12 +272,16 @@ def read_one(name):
     host = host_name()
     if name in CARDS:
         return "unknown", render(host, "none (card)", None, reason=CARDS[name])
-    exe = shutil.which(name)
-    if exe is None:
+    if name == "ollama":  # the API is what is read; no client binary is needed on the host
+        lines, reason = probe_ollama()
+        return "unknown", render(host, "ollama loopback /api/tags and /api/ps", None, lines=lines, reason=reason)
+    exe = bridge.spawnable_executable(name)
+    if not exe:
         return "unknown", render(host, f"{name} (not on PATH)", None, reason="not installed")
     version = client_version(exe)
     lines, reason = probe(name, exe)
-    source = {"claude": "claude -p /usage", "codex": "codex app-server account/rateLimits/read"}.get(name, name)
+    source = {"claude": "claude -p /usage", "codex": "codex app-server account/rateLimits/read",
+              "agy": "the console's usage reader (agy)", "vibe": "the console's usage reader (vibe)"}.get(name, name)
     return version, render(host, source, version, lines=lines, reason=reason)
 
 
@@ -263,7 +299,8 @@ def main(argv=None):
             print(f"{name}: refused, text matched {leaks}", file=sys.stderr)
             status = 1
             continue
-        target = args.out / f"{name}-{version}.txt"
+        suffix = ".windows" if host_name() == "windows" else ""
+        target = args.out / f"{name}-{version}{suffix}.txt"
         target.write_text(text, encoding="utf-8", newline="\n")
         print(f"{name}: wrote {target.name}")
     return status

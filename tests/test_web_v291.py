@@ -185,7 +185,7 @@ class EveryPercentageHasItsBarTests(unittest.TestCase):
     def test_a_provider_with_no_reading_keeps_its_reason_and_no_bar(self):
         body = self.providers_page()
         self.assertNotIn("<meter", body)
-        self.assertIn("No usage reading recorded for this provider.", body)
+        self.assertIn("the source could not be read: no usage reading is recorded yet.", body)
 
     def test_plant_a_percentage_in_a_launch_option_reddens_the_check(self):
         self.reading("anthropic", [self.window("Current session", 7)])
