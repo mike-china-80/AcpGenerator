@@ -677,7 +677,14 @@ def record_report(workspace, run, step, status, git_fn=None, log=print):
             return None
         git(workspace, "add", "--", name)
         if git(workspace, "diff", "--cached", "--quiet", "--", name, check=False).returncode:
-            git(workspace, "commit", "-m", f"docs(plan): run {run_id}, {step} report", "--", name)
+            message = ["commit", "-m", f"docs(plan): run {run_id}, {step} report", "--", name]
+            try:
+                git(workspace, *message)
+            except DeliveryError as exc:
+                if "ident" not in str(exc).lower() and "who you are" not in str(exc).lower():
+                    raise
+                # No identity configured (a bare host): the console commits under its own name.
+                git(workspace, "-c", "user.name=AcpGenerator console", "-c", "user.email=console@invalid", *message)
         log(f"{step}: report {name} committed by the console")
     except (DeliveryError, OSError) as exc:
         log(f"{step}: report {name} not committed ({exc}); commit it with: "

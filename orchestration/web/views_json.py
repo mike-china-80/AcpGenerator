@@ -1554,7 +1554,7 @@ def reading_summary(reading, slug):
         "plan": mask(reading.get("plan") or ""),
         "payg": reading.get("payg") if reading.get("payg") in ("on", "off") else "",
     }
-    summary["plan_line"] = usage_line(summary)
+    summary["plan_line"] = usage_line(summary, card=True)
     return summary
 
 
@@ -1607,12 +1607,13 @@ def usage_sentence(window):
     if window.get("exhausted") and window.get("percent") is None:
         return f"{name} exhausted, refused {window.get('refused') or '-'}"
     if not window.get("in_range", True):
-        return f"{name}: {window['percent']}% used, outside 0 to 100 (no gauge is drawn)"
+        return f"{name}: {window['percent']}% used. Outside 0 to 100, so no gauge is drawn"
     return f"{name}: {window['percent']}% used"
 
 
 #: The word the stored window uses for a full allowance, and the class a full window is drawn with.
 EXHAUSTED_KEY = "exhausted"
+ESTIMATE_PHRASE = "drawn from exhausted windows"
 FULL_CLASS = "usage exhausted"
 
 
@@ -1643,13 +1644,20 @@ def usage_text(reset):
     )
 
 
-def usage_line(usage):
-    """The plan and the pay-as-you-go state of one reading, as one sentence (`R-OG-96.4`)."""
+def usage_line(usage, card=False):
+    """The plan and the pay-as-you-go state of one reading (`R-OG-96.4`).
+
+    ``card`` gives the card's own two sentences (``Plan: Pro. Pay-as-you-go: on``, no final stop);
+    otherwise one clause for the usage sentence (``plan Pro; pay-as-you-go on``).
+    """
 
     plan = usage.get("plan") or ""
     payg = usage.get("payg") or ""
     if usage.get("provider") != "mistral" and not (plan or payg):
         return ""
+    if card:
+        return (f"Plan: {plan or 'not given by the client'}. "
+                f"Pay-as-you-go: {payg or 'not given by the client'}")
     parts = [f"plan {plan}" if plan else "the plan was not given by the client",
              f"pay-as-you-go {payg}" if payg else "pay-as-you-go state not given by the client"]
     return "; ".join(parts)
@@ -1713,9 +1721,13 @@ def usage_state(name, readings, ollama=None, now=None, installed=None):
         tail.append(f"stale: read {age}; press Read usage to refresh" if stale else f"read {age}")
     plan = usage_line(summary) if provider == "mistral" and reading is not None else ""
     if best is None:
-        state["text"] = "; ".join([usage_reason(summary).rstrip("."), *([plan] if plan else []), *tail]) + "."
+        reason = usage_reason(summary)
+        state["text"] = " ".join([reason if reason.endswith(".") else reason + ".",
+                                  *([plan + "."] if plan else []),
+                                  *([tail[0][0].upper() + tail[0][1:] + "."] if tail else [])])
         return state
     window, value = best
+    window = {**usage_window_fields(window), **window}
     parts = [window["text"]]
     if window["reset_text"]:
         parts.append(window["reset_text"])

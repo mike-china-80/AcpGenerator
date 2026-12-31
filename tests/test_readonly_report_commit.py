@@ -40,6 +40,9 @@ class Base(unittest.TestCase):
         subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(self.origin)], check=True)
         self.repo.mkdir()
         git(self.repo, "init", "-q", "-b", "main")
+        # The delivery's own merge commit needs an identity whatever the host configures.
+        git(self.repo, "config", "user.name", "Synthetic")
+        git(self.repo, "config", "user.email", "s@example.invalid")
         (self.repo / "AGENTS.md").write_text("# AGENTS.md\n", encoding="utf-8")
         git(self.repo, "add", "-A")
         git(self.repo, "commit", "-q", "-m", "base")

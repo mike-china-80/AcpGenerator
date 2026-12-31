@@ -207,7 +207,7 @@ class CardPlanTests(Home):
         self.assertIn("Plan: Vibe Pro. Pay-as-you-go: off.", page)
 
     def test_what_the_server_does_not_report_says_so(self):
-        self.assertIn("Plan: not reported. Pay-as-you-go: not reported.", self.card("3_2_2"))
+        self.assertIn("Plan: not given by the client. Pay-as-you-go: not given by the client.", self.card("3_2_2"))
 
 
 if __name__ == "__main__":

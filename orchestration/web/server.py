@@ -2599,6 +2599,7 @@ def usage_window_line(window, sentence=None):
     holds from `views_json.usage_state`, which carries the reset and the age.
     """
 
+    window = {**views_json.usage_window_fields(window), **window}
     label = _escape(window["name"])
     words = _escape(sentence if sentence is not None else window.get("text") or views_json.usage_sentence(window))
     reset = "" if sentence is not None else _reset_text(window)
@@ -2741,7 +2742,7 @@ def usage_block(card, service, update=None, record=None):
         lines.append(
             '<p class="estimate">'
             f'{_escape(estimate["tokens_used"])} tokens used in the current window, '
-            f'estimate {_escape(estimate["estimate"])} drawn from the windows that ran out, '
+            f'estimate {_escape(estimate["estimate"])} {views_json.ESTIMATE_PHRASE}, '
             f'{_escape(estimate["runs"])} runs behind it '
             f'({_escape(estimate["label"])}; {_escape(estimate["source"])}).</p>'
         )
@@ -2839,7 +2840,7 @@ def plan_line(card):
 
     if card["id"] != "mistral":
         return ""
-    return (f'<p class="plan" data-plan-for="mistral">{_escape(views_json.usage_line(card["usage"]))}.</p>')
+    return (f'<p class="plan" data-plan-for="mistral">{_escape(views_json.usage_line(card["usage"], card=True))}.</p>')
 
 
 def render_providers_page(snapshot, readings, authority, verdict, service=None,
