@@ -126,6 +126,30 @@ requête se retrace, et comment le GUI explique un run.
   fait, en échec sans travail, worker disparu, incertain — lisent la même section depuis
   la page servie, et une capture de chacun est lue.
 
+## L10. Une livraison faite hors de la console est enregistrée (R-OG-L10)
+
+- R-OG-L10.1 Quand `python -m orchestration deliver` (ou tout autre chemin) achève la
+  livraison de la branche d'un run, le run DOIT quitter l'état « completed, delivery
+  failed » et effacer son erreur de livraison, pour que la liste et la page du run ne
+  disent jamais qu'une livraison a échoué alors que la fusion est sur la branche par
+  défaut. La console DOIT aussi vérifier, quand elle montre un run dans cet état, si le
+  commit en attente est déjà un ancêtre de `origin/<défaut>`, et le dire (« delivered by
+  hand at <heure> »). *Check :* un run semé en échec dont le commit est fusionné se lit
+  « completed, delivered » avec le commit de fusion ; celui dont le commit n'est pas
+  fusionné garde l'échec et sa commande de reprise.
+
+## L11. Une étape en lecture seule ne laisse jamais la livraison bloquée (R-OG-L11)
+
+- R-OG-L11.1 Les fichiers de rapport que les étapes `review` et `validate` écrivent sous
+  `docs/plans/` (run-`<id>`-review.md, run-`<id>`-validate.md) DOIVENT être commités sur
+  la branche de tâche par la console une fois l'étape passée, parce que ces étapes
+  tournent en lecture seule et que leur git est refusé. Une livraison NE DOIT PAS échouer
+  pour eux. *Check :* une étape de revue factice qui écrit son rapport sans pouvoir
+  commiter laisse un arbre propre et une livraison qui réussit.
+- R-OG-L11.2 Quand l'arbre est encore sale à la livraison, le refus DOIT lister les
+  fichiers, dire quelle étape a écrit chacun, et proposer l'unique commande qui les
+  commite. *Check :* un arbre sale semé affiche les fichiers et la commande.
+
 ## Acceptation de la version
 
 Chaque leçon est livrée ou expliquée avec sa clause ; la section « Lessons learned » de

@@ -572,3 +572,11 @@ L9. A run diagnosis in the GUI as precise as an operator's own investigation
 
 Done means: each lesson delivered or explained with its clause, the section in docs/team-workflow.md written, the full suite green on Windows and WSL at the final SHA (or each failure named with its cause), screenshots of L1, L2, L3, L4, L8 and L9 read and described in the task note, v2.9.X integrated into main with --no-ff by the console (or, if delivery fails again, the exact command printed), and the release note written.
 ```
+
+## Launch v2.9.Y (addendum found while delivering v2.9.9) from the orchestrator GUI
+
+Two defects seen on 2026-12-31: a delivery done with `deliver` left the run reading "completed, delivery failed", and the delivery had failed because the `review` and `validate` reports were never committed. The clauses are L10 and L11 of `spec/orchestrator_lessons.md` (EN) and `.fr.md`. Launch with the typed request below (or choose the spec file `orchestrator_lessons.md`), branch `task/v2.9.Y` where Y follows the first row of the version table, agent claude, model `sonnet`.
+
+```text
+Release v2.9.Y: implement L10 and L11 of spec/orchestrator_lessons.md (EN) and its French mirror. Phase dev. Spec first: fold the two clauses into spec/orchestrator_gui.md and .fr.md with the blob-pin procedure; no declared task writes orchestration/pins.py. L10: a delivery done by `deliver` or any other path clears "completed, delivery failed", and a run in that state whose waiting commit is already merged reads "completed, delivered by hand" with the merge commit. L11: the console commits the review and validate report files after the step passes, and an unclean tree at delivery lists the files, the step that wrote each and the one command that commits them. Tests with seeded runs of each case, a screenshot of the list and of the run page, the full suite on Windows and WSL at the final commit with host, interpreter and SHA, and v2.9.Y delivered by the console (or the exact command printed).
+```

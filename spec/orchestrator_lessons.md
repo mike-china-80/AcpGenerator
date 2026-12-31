@@ -115,6 +115,29 @@ delivery ends, how a request is traced, and how the GUI explains a run.
   gone, uncertain — read the same section from the served page, and a screenshot of each
   is read.
 
+## L10. A delivery done outside the console is recorded (R-OG-L10)
+
+- R-OG-L10.1 When `python -m orchestration deliver` (or any other path) completes the
+  delivery of a run's branch, the run SHALL leave the state "completed, delivery failed"
+  and clear its delivery error, so that the list and the run page never say a delivery
+  failed after the merge is on the default branch. The console SHALL also check, when it
+  shows a run in that state, whether the waiting commit is already an ancestor of
+  `origin/<default>`, and say so ("delivered by hand at <time>"). *Check:* a seeded run in
+  the failed state whose commit is merged reads "completed, delivered" with the merge
+  commit; one whose commit is not merged keeps the failure and its retry command.
+
+## L11. A read-only step never leaves the delivery blocked (R-OG-L11)
+
+- R-OG-L11.1 The report files that the `review` and `validate` steps write under
+  `docs/plans/` (run-`<id>`-review.md, run-`<id>`-validate.md) SHALL be committed on the
+  task branch by the console after the step passes, because those steps run read-only and
+  their git is denied. A delivery SHALL NOT fail for them. *Check:* a stub review step
+  that writes its report and cannot commit leaves a clean tree and a delivery that
+  succeeds.
+- R-OG-L11.2 When the tree is still unclean at delivery, the refusal SHALL list the
+  files, say which step wrote each, and offer the one command that commits them. *Check:*
+  a seeded unclean tree prints the files and the command.
+
 ## Acceptance of the release
 
 Each lesson is delivered or explained with its clause; the section "Lessons learned" of
