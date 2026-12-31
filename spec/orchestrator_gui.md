@@ -120,6 +120,7 @@ window picks an agent and a model per step (R-OG-20).
 
 | Version | Date | Change |
 | --- | --- | --- |
+| `v2.9.9` | 2026-12-31 | The request of release v2.9.9: Vibe's usage is read from its own CLI's `/usage` in the measured non-interactive form first, with the app server's `account/read` as the in-source fallback, and the no-reading sentence no longer blames the CLI when it carries `/usage` (amends R-OG-52.3, R-OG-89.1), the polled pages carry an attention banner when a run's open-question count rises from zero (R-OG-92), and a per-event Alerts card sets screen and sound for each of four events (R-OG-93); the WaveMascot-fork mascot personas and remote Telegram-style actions are deliberately not ported (R-OG-94). |
 | `v2.9.8` | 2026-12-28 | The request of release v2.9.8: the delivery git child gets the Windows variables git needs and a run whose delivery failed reads `completed, delivery failed` (R-OG-85), Play replays the whole run in the 3D view (R-OG-86), a step page paginates its transcripts on the server (R-OG-87), the console is proven on another git project (R-OG-88), usage is never shown empty (R-OG-89), a plan never gives a task a file the console does not merge (R-OG-90), and the agent and model of a step that has not run can be changed by an audited command (R-OG-91). Amends R-OG-20.3, 29.2, 52, 57, 63.4, 69, 81 and 83. |
 | `v2.9.7` | 2026-12-28 | The request of release v2.9.7: the plan declares its tasks in an `acp-tasks` block and plan-review rejects a multi-increment plan that declares neither a block nor the shared serial file (R-OG-81), a helper delegation is labelled `helper (<type>)` instead of `unidentified` (R-OG-82), a failed delivery marks the run `delivery failed` and prints the retry command and waiting commit (R-OG-83), and the 3D view is a real WebGL2 scene with the SVG view as fallback (R-OG-84). Amends R-OG-19.4, 23.1, 29.2, 57, 63.4, 64.1, 68, 76 and 77. |
 | `v2.9.6` | 2026-12-27 | The request of release v2.9.6: an operator interrupt stops the run and is never retried (R-OG-74), "Measure" tells whether a local model can hold a step (R-OG-75), the 3D view is a three-dimensional graphic (R-OG-76), each omitted step or link says why, with its evidence (R-OG-77), "Test" reads and stores every provider's models and usage (R-OG-78) and can update the client (R-OG-79), and a model the stored catalogue does not know no longer fails a run before a refresh (R-OG-80). Amends R-OG-8.1, 12.6, 13.4, 20.5, 35.2, 46.1, 63.4, 67.1, 67.3, 69.2, 69.7, 70.1, 70.2, 70.3, 73 and 73.2. The review adds R-OG-73.9: a step that does not write refuses every permission request of an ACP client. |
@@ -1810,9 +1811,15 @@ asks for a session first. The Providers page has no Auto-refresh. This section a
 - R-OG-52.2 Codex SHALL be read from `account/rateLimits/read` of `codex app-server`, one window
   per limit given, labelled by its duration. *Check:* a stub answering `usedPercent` 100 and
   `windowDurationMins` 43200 draws a full bar labelled for the month, with its reset.
-- R-OG-52.3 Vibe SHALL be read from the allowance its own CLI or app server reports. No read of
-  any provider calls a model or spends allowance: where Vibe cannot be read so, its card says
-  why. The run records the measured form. *Check:* one synthetic fixture in the measured form.
+- R-OG-52.3 Vibe SHALL be read from its own CLI's `/usage` first, in the measured non-interactive
+  form, then from the allowance its app server's `account/read` reports as the in-source
+  fallback. Measured on 3.2.9: `vibe /usage` without a terminal answers "Interactive mode needs
+  a terminal" and prints no usage, and `vibe -p "/usage"` is never used because the word would
+  be read as a prompt and spend a model call, so the CLI probe runs the `/usage` word with no
+  stdin and the app server remains the source that reports the allowance. No read of any
+  provider calls a model or spends allowance: where Vibe cannot be read so, its card says why.
+  The run records the measured form. *Check:* one synthetic fixture in the measured form, and a
+  stub-spawn test asserting the exact argv with `stdin=DEVNULL`.
 - R-OG-52.4 Wherever the console shows a usage percentage (Providers and Launch) it SHALL draw a
   bar with the percentage and the reset in text. A provider with no readable usage keeps
   R-OG-36.5: its reason, no bar. *Check:* no percentage of usage is served without its bar.
@@ -2695,9 +2702,12 @@ reported` for agents (vibe, ollama) whose client does report one. This section a
 - R-OG-89.1 Usage SHALL never be shown empty: it is a value or a reason, produced by one function
   that both the Providers page and the Launch page call, with the same sentence on both; where the
   client reports none the sentence says `this client reports no usage`, and where the report cannot
-  be read it says so. *Check:* fixtures of each client's usage output (reported, not reported,
-  unreadable) give a value or a reason; both served pages carry the same sentence; a screenshot of
-  both pages is read.
+  be read it says so. Where no source gave a value at all, the sentence SHALL say
+  `No source gave a usage value for this provider.` and SHALL NOT claim that the provider's CLI
+  reported no usage percentage, because a client whose CLI carries `/usage` does report one
+  (amended by v2.9.9, R-OG-52.3). *Check:* fixtures of each client's usage output (reported, not
+  reported, unreadable) give a value or a reason; both served pages carry the same sentence; the old
+  sentence appears on no served page; a screenshot of both pages is read.
 
 ### 90. A task never owns a file the console does not merge (R-OG-90)
 
@@ -2723,3 +2733,54 @@ repaired by editing the store. This section amends R-OG-20.3.
   changes the pair and one audit row holds both pairs; the page confirmation names the pair.
 - R-OG-91.2 The change SHALL be allowed only for a step that is failed, stopped or pending, never
   while it runs. *Check:* each state is allowed or refused with a clear reason that changes nothing.
+
+### 92. The attention banner on polled pages (R-OG-92)
+
+Source: request of release v2.9.9, first limb - the WaveMascot forks' "needs you" alert, ported
+within `R-OG-6.2`/`R-OG-10.7` (no new route, no egress, no decoration that carries no
+information). This section is new in v2.9.9.
+
+- R-OG-92.1 Every polled page SHALL carry one client-side attention banner, hidden in the served
+  markup, shown when a run's open-question count rises from zero to N: "Run `<id>` waits for your
+  answer — N open question(s)." with a link to that run's questions on the Questions page and a
+  Dismiss button scoped to the browser session. *Check:* the served body of each polled page
+  carries the one hidden banner container; a page without it reddens.
+- R-OG-92.2 The banner SHALL be announced once through the existing `#live` region, SHALL auto-hide
+  when the count returns to zero, and SHALL stay dismissed until the next rise; a run row with open
+  questions SHALL carry `data-attention`. *Check:* the script's banner contract (rise, dismiss,
+  auto-hide, live-region sentence) is asserted from its source, and the run-row chip is fed by
+  the poll; a planted missing announce reddens.
+- R-OG-92.3 The banner's sound, when enabled, SHALL be a two-tone WebAudio cue gated by the Alerts
+  card's Sound toggle for the question event, with no new asset and no inline script, so
+  `CSP_LITERAL` stays byte-identical. *Check:* `CSP_LITERAL` is asserted unchanged and no new asset
+  is served.
+
+### 93. The per-event Alerts card (R-OG-93)
+
+Source: request of release v2.9.9, first limb - the forks' per-event screen/sound switches, ported
+as screen and sound only (remote channels are declined, R-OG-94). New in v2.9.9.
+
+- R-OG-93.1 The Questions page SHALL carry an Alerts card naming four events - a run waits for an
+  answer, a step failed, a run completed, a run needs inspection - each with a Screen and a Sound
+  `aria-pressed` toggle button. *Check:* the served card holds exactly the eight toggles with their
+  labels and pressed states, and the control census row moves in the same commit.
+- R-OG-93.2 Each toggle SHALL act through the write service, which persists the preferences as one
+  owner-only JSON sidecar under the console root (0700/0600, `write_json_owner_only`), served
+  read-only; when the page started no write service each toggle SHALL be disabled with its reason.
+  *Check:* a toggle POST writes the sidecar with mode 0600, the served card reads it back, and the
+  no-service page disables with its reason.
+- R-OG-93.3 The preferences SHALL be honoured at event time: with Screen off the event shows no
+  banner, with Sound off the event emits no cue. *Check:* a stub event with sound off emits nothing,
+  and the honoured-at-event path is asserted from the script's contract.
+
+### 94. Fork features deliberately not ported (R-OG-94)
+
+Source: request of release v2.9.9, first limb. The WaveMascot forks also carry mascot persona
+styles and Telegram-style remote Allow/Deny; both are declined. New in v2.9.9.
+
+- R-OG-94.1 Mascot personas SHALL NOT be ported: a persona is a decoration that carries no
+  information, and the existing header theme picker already covers the styling axis
+  (`docs/design/brief.md`). *Check:* no persona control is served on any page.
+- R-OG-94.2 No remote Allow/Deny action SHALL be added: non-loopback egress stays refused
+  (`REFUSAL_EGRESS`) and the hub stays GET/HEAD-only (R-OG-10.7, R-OG-6.2). *Check:* the route
+  table holds no new mutating hub row and the egress refusal is unchanged.
