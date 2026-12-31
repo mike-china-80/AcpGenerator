@@ -26,7 +26,7 @@ RUN_PHASES = ("dev", "prod")
 # the local model's action (`R-OG-17.1`, `R-OG-12.6`, `R-OG-13.3`); `R-OG-71.1`
 # adds the project action for adding a target git project from the Launch page.
 MUTATING_ACTIONS = ("control", "rotate", "launch", "usage", "provider", "model", "catalogue",
-                     "consult", "project")
+                     "consult", "project", "alerts")
 
 # The seven provider cards of `R-OG-12.1` and the four usage windows of
 # `R-OG-12.4`, written independently of `orchestration.bridge` and

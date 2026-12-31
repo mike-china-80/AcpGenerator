@@ -2184,3 +2184,72 @@ table.models .chip { white-space: normal; }
 @media (prefers-reduced-motion: reduce) {
   .rp-node, .rp-node .body { transition: none; }
 }
+
+/* ==========================================================================
+ * v2.9.9: the attention banner (R-OG-92) and the Alerts card (R-OG-93)
+ * ========================================================================== */
+
+/* The banner sits above the main column; the served markup holds the hidden container
+ * only, the script fills it on a rise from zero. Amber attention on its own paper:
+ * --paper on --accent text is a declared pair of every theme. */
+.attention {
+  margin: 0 0 var(--sp-3);
+  padding: var(--sp-2) var(--sp-4);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-2);
+  background: var(--accent);
+  color: var(--paper);
+  font-size: var(--text-md);
+}
+
+.attention a {
+  color: var(--paper);
+  text-decoration: underline;
+}
+
+.attention-dismiss {
+  margin-inline-start: var(--sp-2);
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--paper);
+  border-radius: var(--radius-1);
+  background: transparent;
+  color: var(--paper);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* The chip a run row carries while it has open questions (`R-OG-92.2`). */
+tr[data-attention] [data-field="state"] {
+  font-weight: 700;
+}
+
+tr[data-attention] [data-field="blocker"] a {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* The Alerts card of the Questions page (`R-OG-93.1`): one row per event, one toggle
+ * per channel, the pressed state carried by aria-pressed and by the label's word. */
+.alerts-card table.alerts {
+  border-collapse: collapse;
+  margin-block-end: var(--sp-2);
+}
+
+.alerts-card table.alerts th,
+.alerts-card table.alerts td {
+  padding: var(--sp-1) var(--sp-3) var(--sp-1) 0;
+  text-align: start;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.alert-toggle[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.alerts-card .disabled-reason {
+  margin: var(--sp-2) 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}

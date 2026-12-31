@@ -592,6 +592,8 @@ class NoAnswerPathTests(unittest.TestCase):
                 "/api/catalogue/{id}/action",
                 "/api/consult",
                 "/api/projects",
+                # v2.9.9 (R-OG-93.2): the Alerts-card toggle.
+                "/api/alerts",
             ],
         )
         for pattern in mutating:
@@ -620,9 +622,10 @@ class RendererUnitTests(unittest.TestCase):
         slots = re.findall(r"\{\{([A-Z]+)\}\}", text)
         self.assertEqual(
             sorted(set(slots)),
-            ["ASIDE", "ENV", "FINDER", "HEALTH", "MAIN", "NAV", "PAGE", "REFRESH", "THEME"],
+            ["ASIDE", "ATTENTION", "ENV", "FINDER", "HEALTH", "MAIN", "NAV", "PAGE", "REFRESH", "THEME"],
             "the theme picker of R-OG-18.1 joins the five slots of v2.4.0; the persistent "
-            "navigation of R-OG-47.3 adds the environment, the health and the search",
+            "navigation of R-OG-47.3 adds the environment, the health and the search; "
+            "v2.9.9 (R-OG-92.1) adds the attention banner's slot",
         )
 
     def test_a_rendered_document_leaves_no_unfilled_slot(self):

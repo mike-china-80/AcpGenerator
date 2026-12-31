@@ -134,7 +134,7 @@ STATE_FILE_NAME = "state.sqlite3"
 #: the three run-control families of v2.4.0, then the usage probe, the provider
 #: card's own action and the local model's action (`R-OG-17`, `12.6`, `13.3`).
 ACTIONS = ("control", "rotate", "launch", "usage", "provider", "model", "catalogue", "consult",
-           "project")
+           "project", "alerts")
 
 #: The verbs run control admits (`R-OG-14.3`, and `fail` of `R-OG-57`).
 CONTROL_VERBS = ("stop", "resume", "retry", "fail", "answer", "unanswer", "choose")
@@ -758,6 +758,8 @@ def handle(root, request, workspace=None, spawn=None, now=None, interface=None,
             return consult_action(root, request, _workspace(workspace, root), spawn=spawn)
         if action == "project":
             return project_action(_workspace(workspace, root), request)
+        if action == "alerts":
+            return alerts_action(root, request)
         return launch(root, request, _workspace(workspace, root), spawn=spawn)
     except Exception:  # noqa: BLE001 - a service never answers with a traceback
         return {"code": INTERNAL, "reason": "The service could not answer this request."}
@@ -2371,6 +2373,75 @@ def _reading_payload(root, slug):
     if not isinstance(payload, dict) or payload.get("version") != READING_VERSION:
         return None
     return payload if isinstance(payload.get("windows"), list) else None
+
+
+#: The four events the Alerts card switches (`R-OG-93.1`, v2.9.9): a run waits for an
+#: answer, a step failed, a run completed, a run needs inspection.
+ALERT_EVENTS = ("question", "step_failed", "run_completed", "needs_inspection")
+#: The two channels each event switches: a screen banner or a sound cue (`R-OG-93`).
+ALERT_CHANNELS = ("screen", "sound")
+#: The one sidecar the alert preferences live in, under the console root (`R-OG-93.2`).
+ALERTS_FILE_NAME = "alerts.json"
+ALERTS_VERSION = 1
+
+
+def alerts_path(root):
+    """Where the alert preferences live (`R-OG-93.2`)."""
+
+    return Path(root) / ALERTS_FILE_NAME
+
+
+def default_alerts():
+    """Every event on for both channels when no sidecar was written yet (`R-OG-93.1`)."""
+
+    return {
+        "version": ALERTS_VERSION,
+        "events": {event: {"screen": True, "sound": True} for event in ALERT_EVENTS},
+    }
+
+
+def read_alerts(root):
+    """The stored alert preferences, or the defaults; never a crash on a torn file."""
+
+    try:
+        payload = json.loads(alerts_path(root).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return default_alerts()
+    if not isinstance(payload, dict) or payload.get("version") != ALERTS_VERSION:
+        return default_alerts()
+    events = payload.get("events")
+    if not isinstance(events, dict):
+        return default_alerts()
+    prefs = default_alerts()
+    for event in ALERT_EVENTS:
+        entry = events.get(event)
+        if not isinstance(entry, dict):
+            continue
+        for channel in ALERT_CHANNELS:
+            if isinstance(entry.get(channel), bool):
+                prefs["events"][event][channel] = entry[channel]
+    return prefs
+
+
+def alerts_action(root, request):
+    """One alert toggle, persisted to the owner-only sidecar (`R-OG-93.2`, v2.9.9).
+
+    The served tier asks with ``event``, ``channel`` and ``on``; anything outside the
+    closed sets is a bad request and changes nothing. The sidecar is the whole of the
+    preference state, written atomically owner-only, and read back read-only by the
+    pages.
+    """
+
+    event = request.get("event")
+    channel = request.get("channel")
+    on = request.get("on")
+    if event not in ALERT_EVENTS or channel not in ALERT_CHANNELS or not isinstance(on, bool):
+        return {"code": BAD_REQUEST, "reason": "Unknown alert preference."}
+    prefs = read_alerts(root)
+    prefs["events"][event][channel] = on
+    write_json_owner_only(alerts_path(root), prefs)
+    return {"code": OK, "action": "alerts", "event": event, "channel": channel,
+            "on": on, "prefs": prefs}
 
 
 class ModelFile(NamedTuple):

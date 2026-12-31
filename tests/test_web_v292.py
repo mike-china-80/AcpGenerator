@@ -687,8 +687,9 @@ class CarrierTests(unittest.TestCase):
                          ("stop", "resume", "retry", "fail", "answer", "unanswer", "choose"))
         self.assertEqual(bridge.ACTIONS,
                          ("control", "rotate", "launch", "usage", "provider", "model", "catalogue",
-                          "consult", "project"),
-                         "the answers and the launch use the existing actions and routes")
+                          "consult", "project", "alerts"),
+                         "the answers and the launch use the existing actions and routes; "
+                         "v2.9.9 adds the Alerts-card toggle (R-OG-93.2)")
 
 
 if __name__ == "__main__":
