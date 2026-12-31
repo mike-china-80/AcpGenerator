@@ -2916,6 +2916,12 @@ instruction lue par un modèle ne porte d'exemple. Cette section amende R-OG-81.
   texte différent remet le compte à zéro, et l'arrêt est indépendant de `--max-retries`. *Check* :
   un modèle factice qui écrit toujours la mauvaise forme reçoit un texte de refus, des reprises à
   1 et 2, et s'arrête à 3, jamais 24 ; un échec différent remet le compte à zéro.
+- R-OG-95.4 Le compte DOIT être tenu par étape, pour qu'une étape réussie dans une boucle de
+  correction ne remette pas à zéro le compte d'une autre ; quand la console a écrit le refus (ses
+  lignes `Error:` de tête), ces seules lignes sont le texte normalisé du résultat. *Check* : le même
+  refus sous une prose reformulée, et le même refus de revue à travers des `implement` réussis,
+  s'arrêtent tous deux à 3.
+
 
 ### 96. L'usage vient d'une seule fonction, partout (R-OG-96)
 
@@ -2972,6 +2978,13 @@ R-OG-85. Nouvelle en v2.9.10.
   n'est pas fusionné, ou dont le commit manque, garde l'échec et sa commande de reprise. *Check* :
   un vrai dépôt git temporaire avec les cas fusionné, non fusionné et commit manquant ; une valeur
   fournie par le run est ignorée ; une capture de la liste et de la page du run est lue.
+- R-OG-97.3 Chaque processus git de cette dérivation DOIT utiliser l'exécutable résolu et
+  l'environnement git minimal de la console. Une livraison dont la publication de version a échoué
+  après la fusion DOIT garder son échec tant que l'étiquette et la branche distante de la version ne
+  portent pas le commit, et un échec de livraison à motif sur plusieurs lignes DOIT garder son commit
+  en attente. *Check* : les trois cas sont testés ; la fusion affichée est celle qui a apporté le
+  commit, pas une fusion ultérieure.
+
 
 ### 98. Une étape en lecture seule ne bloque jamais la livraison (R-OG-98)
 
@@ -2988,6 +3001,12 @@ Source : demande de la version v2.9.10, point 4 (leçon R-OG-L11). La livraison 
 - R-OG-98.2 Quand l'arbre est encore sale à la livraison, le refus DOIT lister les fichiers, nommer
   l'étape qui a écrit chacun et donner l'unique commande qui les commite. *Check* : un arbre sale
   semé affiche les fichiers, les étapes et la commande.
+- R-OG-98.3 La console DOIT masquer les secrets d'un rapport d'étape avant de le commiter, sur le
+  verdict final de l'étape (acceptation `dev` comprise). La commande de R-OG-98.2 DOIT nommer les
+  seuls rapports d'étape ; tout autre fichier est listé et laissé à l'opérateur, et la commande NE
+  DOIT PAS être coupée. *Check* : un jeton planté est absent du blob commité ; des noms hostiles
+  plantés et un `.env` n'apparaissent jamais dans la commande.
+
 
 ### 99. Une étape incertaine peut changer de modèle, avec accusé (R-OG-99)
 

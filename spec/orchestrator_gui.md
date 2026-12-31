@@ -2820,6 +2820,11 @@ carries an example. This section amends R-OG-81. New in v2.9.10.
   resets the count, and the stop is independent of `--max-retries`. *Check:* a stub model that keeps
   writing the wrong shape gets one refusal text, retries at 1 and 2, and stops at 3, never 24; a
   different failure resets the count.
+- R-OG-95.4 The count SHALL be kept per step, so that a step passing in a fix loop does not reset
+  another step's count; when the console wrote the refusal (its leading `Error:` lines), those lines
+  alone are the normalized result text. *Check:* the same refusal under reworded prose, and the same
+  review refusal across passing `implement` steps, both stop at 3.
+
 
 ### 96. Usage comes from one function, everywhere (R-OG-96)
 
@@ -2871,6 +2876,12 @@ and tagged by hand and still read "delivery failed". This section amends R-OG-85
   merged, or whose commit is missing, keeps the failure and its retry command. *Check:* a real
   temporary git repository with merged, not-merged and missing-commit cases; a run-supplied value
   is ignored; a screenshot of the list and of the run page is read.
+- R-OG-97.3 Every git child of this derivation SHALL use the console's resolved executable and
+  minimal git environment. A delivery whose release publication failed after the merge SHALL keep
+  its failure until the release tag and remote branch hold the commit, and a delivery failure with a
+  multi-line reason SHALL keep its waiting commit. *Check:* each of the three cases is tested; the
+  merge shown is the one that brought the commit in, not a later one.
+
 
 ### 98. A read-only step never blocks the delivery (R-OG-98)
 
@@ -2886,6 +2897,12 @@ read-only with git denied. This section amends R-OG-83. New in v2.9.10.
 - R-OG-98.2 When the tree is still unclean at delivery, the refusal SHALL list the files, name the
   step that wrote each and give the one command that commits them. *Check:* a seeded unclean tree
   prints the files, the steps and the command.
+- R-OG-98.3 The console SHALL redact a step report before committing it, on the step's final
+  verdict (a `dev` acceptance included). The command of R-OG-98.2 SHALL name step reports only; any
+  other file is listed and left to the operator, and the command SHALL NOT be cut. *Check:* a
+  planted token is absent from the committed blob; planted hostile names and a `.env` never appear
+  in the command.
+
 
 ### 99. An uncertain step may change its model, with acknowledgement (R-OG-99)
 
