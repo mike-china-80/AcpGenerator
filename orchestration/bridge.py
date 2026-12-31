@@ -201,7 +201,10 @@ REFUSAL_BRANCH = (
 #: recognisable as one (`R-OG-21.2`).
 ERROR_PREFIX = "Error: "
 REFUSAL_EGRESS = "That address is not on this machine's loopback interface."
-REFUSAL_NO_READING = "The provider's CLI reported no usage percentage and no other source gave a value."
+#: `R-OG-89.1` as amended by v2.9.9: reachable only when the CLI, the app server, the disk and
+#: the interface all gave nothing. It no longer blames the CLI, because a client whose CLI
+#: carries `/usage` (Vibe) does report one through it (R-OG-52.3).
+REFUSAL_NO_READING = "No source gave a usage value for this provider."
 REFUSAL_NO_PROVIDER_CLI = "The provider's CLI could not be run on this machine."
 REFUSAL_NO_OLLAMA = "The local model interface did not answer on loopback."
 
@@ -226,7 +229,9 @@ LAUNCH_ENV_KEYS = ("PATH", "SYSTEMROOT", "PYTHONPATH", "HOME", "LANG")
 #: one of them reddens the comparison.
 PROVIDERS = ("anthropic", "google", "openai", "mistral", "openrouter", "qwen", "kimi")
 
-#: The app server Vibe reports its allowance through (`R-OG-52.3`), measured on 3.2.2.
+#: The app server Vibe reports its allowance through (`R-OG-52.3`), measured on 3.2.2;
+#: since v2.9.9 it is the in-source fallback of the `/usage` CLI probe
+#: (:data:`PROVIDER_CLI_PROBES`).
 VIBE_APP_SERVER = "vibe-app-server"
 
 #: The status command of each provider's own CLI (`R-OG-17.1`): the argv that
@@ -235,9 +240,15 @@ VIBE_APP_SERVER = "vibe-app-server"
 #: probe and "Test" share, so a renamed client cannot be searched under one name and
 #: spawned under another (`F18`). Whether a row is **run** is :data:`PROVIDER_PARSERS`'s
 #: decision, taken from what each installed CLI was measured to do (`R-OG-39.4`,
-#: `R-OG-52`): `agy -p "/usage"` prints the windows with no model call; `codex` and
-#: `vibe` have no `usage` subcommand (they read the word as a prompt), so their rows name
-#: the app server each answers its allowance through, spoken to over JSON-RPC.
+#: `R-OG-52`): `agy -p "/usage"` prints the windows with no model call; `codex` has no
+#: `usage` subcommand (it reads the word as a prompt), so its row names the app server
+#: it answers its limits through, spoken to over JSON-RPC. Vibe carries `/usage`, but
+#: measured on 3.2.9 the command is interactive-only: without a terminal it answers
+#: "Interactive mode needs a terminal" and prints no usage, and `vibe -p "/usage"` is
+#: never used because the word would be read as a prompt and spend a model call, so
+#: :data:`PROVIDER_CLI_PROBES` probes the `/usage` word with no stdin and
+#: :func:`cli_reading` falls back to the app server inside the CLI source
+#: (v2.9.9, `R-OG-52.3`).
 PROVIDER_STATUS_COMMANDS = {
     "anthropic": (views_json.PROVIDER_EXECUTABLES["anthropic"], "-p", "/usage"),
     "google": (views_json.PROVIDER_EXECUTABLES["google"], "-p", "/usage"),
@@ -246,6 +257,17 @@ PROVIDER_STATUS_COMMANDS = {
     "openrouter": (views_json.PROVIDER_EXECUTABLES["openrouter"], "usage"),
     "qwen": (views_json.PROVIDER_EXECUTABLES["qwen"], "usage"),
     "kimi": (views_json.PROVIDER_EXECUTABLES["kimi"], "usage"),
+}
+
+#: The CLI probe of the forms whose status row names an app server instead (`R-OG-52.3`,
+#: v2.9.9): the argv run with no stdin **before** the app server is asked, so a CLI that
+#: prints its usage non-interactively is read from the CLI first. Only Vibe has one: the
+#: measured 3.2.9 form of `vibe /usage` without a terminal prints no usage, so the probe
+#: yields nothing here and the app server remains the source that answers; the `-p`
+#: form is never probed because the word would be read as a prompt and spend a model
+#: call (`tests/fixtures/usage/vibe_usage_cli.txt` holds the measured bytes).
+PROVIDER_CLI_PROBES = {
+    "mistral": (views_json.PROVIDER_EXECUTABLES["mistral"], "/usage"),
 }
 
 #: The data each CLI keeps on this machine (source 2), relative to the operator's
@@ -1489,13 +1511,16 @@ def parse_status(text, now=None):
 #: :func:`parse_status`; ``none`` is a CLI measured to carry no usage command that calls
 #: no model, so its status command is never run and the card keeps `R-OG-36.5` (its
 #: reason, no bar, no number); ``unverified`` is a CLI that is not installed here, whose
-#: command is still tried, with the same parser, on a host that carries it. The measured
+#: command is still tried, with the same parser, on a host that carries it. ``vibe_cli``
+#: (v2.9.9, `R-OG-52.3`) runs the :data:`PROVIDER_CLI_PROBES` argv with no stdin, parses
+#: the report with :func:`parse_vibe_usage`, and falls back to the app server's
+#: ``account/read`` inside the CLI source when the probe printed no window. The measured
 #: forms are recorded in `docs/tasks/v2.8.0-determinism.md`.
 PROVIDER_PARSERS = {
     "anthropic": "status",
     "google": "agy",
     "openai": "codex",
-    "mistral": "vibe",
+    "mistral": "vibe_cli",
     "openrouter": "unverified",
     "qwen": "unverified",
     "kimi": "unverified",
@@ -1643,6 +1668,50 @@ def parse_vibe(reply):
         "exhausted": False,
         "refused": "",
     }], "notices": [], **stated}
+
+
+#: One line of the Vibe CLI's `/usage` report carrying a percentage (`R-OG-52.3`, v2.9.9):
+#: a label, `<N>%` and the word `used` or `remaining`, with an optional ISO reset. Measured on
+#: 3.2.9 the non-interactive form prints no such line (the command needs a terminal), so this
+#: recognizes the line a host whose CLI prints it would carry; anything else is a notice.
+VIBE_CLI_USAGE_LINE = re.compile(
+    r"^(?P<label>[^\t:]{3,60}?)\s*:?\s*(?P<pct>\d{1,3})\s*%\s*(?P<kind>used|remaining)"
+    r"(?:\s*.*?\b(?P<reset>\d{4}-\d{2}-\d{2}T[0-9:]+Z))?\s*$",
+    re.IGNORECASE,
+)
+
+
+def parse_vibe_usage(text):
+    """The windows of one `vibe /usage` text report (`R-OG-52.3`, v2.9.9).
+
+    Each line carrying `<N>% used` (or `remaining`, read as ``100 - N``) becomes one window;
+    every other non-blank line is a notice, as in :func:`parse_status`. The measured 3.2.9
+    non-interactive form prints no window line, so this returns no windows and
+    :func:`cli_reading` falls back to the app server.
+    """
+
+    windows, notices = [], []
+    for raw in str(text).splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        match = VIBE_CLI_USAGE_LINE.match(line)
+        if match is None:
+            if len(notices) < STATUS_NOTICE_LINES:
+                notices.append(line[:STATUS_NOTICE_CHARS])
+            continue
+        percent = int(match.group("pct"))
+        if match.group("kind").lower() == "remaining":
+            percent = 100 - percent
+        windows.append({
+            "name": match.group("label").strip()[:80] or "Allowance",
+            "percent": percent,
+            "reset": "",
+            "reset_at": (match.group("reset") or "").strip(),
+            "exhausted": False,
+            "refused": "",
+        })
+    return {"windows": windows, "notices": notices}
 
 
 class _RpcChild:
@@ -2060,12 +2129,33 @@ def cli_reading(slug, spawn=None, timeout=STATUS_TIMEOUT_SECONDS, resolve=None, 
 
     The status command is the one in :data:`PROVIDER_STATUS_COMMANDS`, read by the
     parser of :data:`PROVIDER_PARSERS`; a provider with no parser spawns nothing. A child
-    that never answers, or a command that is not on this machine, states nothing.
+    that never answers, or a command that is not on this machine, states nothing. The
+    ``vibe_cli`` form first probes :data:`PROVIDER_CLI_PROBES` with no stdin and falls
+    back to the app server inside this source (`R-OG-52.3`, v2.9.9).
     """
 
     form = PROVIDER_PARSERS[slug]
     if form == UNREADABLE_FORM:
         return {"windows": [], "notices": []}
+    if form == "vibe_cli":
+        # `R-OG-52.3` (v2.9.9): the CLI's `/usage` is probed first, with no stdin, and the
+        # app server's `account/read` answers inside this same source when the probe
+        # printed no window, so the CLI stays first in the source order.
+        probe = PROVIDER_CLI_PROBES.get(slug)
+        output = None if probe is None else _cli_child(
+            slug, probe[1:], spawn=spawn, timeout=timeout, resolve=resolve,
+        )
+        parsed = parse_vibe_usage(output or "")
+        if parsed["windows"]:
+            return parsed
+        rpc = _rpc_reading(slug, spawn=spawn, resolve=resolve)
+        if rpc["windows"]:
+            return rpc
+        merged = {"windows": [], "notices": rpc["notices"] or parsed["notices"]}
+        for key in ("reason", "plan", "payg"):
+            if rpc.get(key):
+                merged[key] = rpc[key]
+        return merged
     if form in ("codex", "vibe"):
         return _rpc_reading(slug, spawn=spawn, resolve=resolve)
     output = _cli_child(
