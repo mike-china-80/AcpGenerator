@@ -38,21 +38,30 @@ Done means: all items delivered or explained, each with its clause; the full sui
 
 ## Plan
 
-# Plan for v2.9.10 (run 804a21a90a58, phase dev): revised
+**Plan review result for run 804a21a90a58.** The draft held up except for one defect the plan gate would have refused, and I corrected it below. Plan mode blocked every write and commit, so nothing is committed. Implement must commit this plan's text and the decisions listed under "Decisions recorded" to `docs/tasks/run-804a21a90a58-decisions.md`.
 
-Plan review found two defects in the draft that the plan gate would have refused, plus several corrections from the consultations. Plan mode blocked all writes and commits, so nothing is committed. The decisions below are for implement to commit as `docs/tasks/run-804a21a90a58-decisions.md`.
+# Plan for v2.9.10 (run 804a21a90a58, phase dev), reviewed
 
-## Corrections made to the draft
-- **C-1, a denied file in a task.** The draft's `P1-profiles` owned `agents/developer.md` and `agents/team_lead.md`. `agents/` is in `parallel.DENIED_PREFIXES`, so `unmerged_file_errors` refuses it under R-OG-90.1. The task is dropped. The implement turn writes the two profiles on the task branch.
-- **C-2, decision labels read as increments.** `**D-1.**` to `**D-9.**` match `INCREMENT_BOLD_RE`, so each would be reported as an undeclared increment. They are now "Decision 1" and so on, with no task-style first token.
-- **C-3, the plan-review gate already exists.** The draft said the console would run `parse_tasks` before accepting the review. `__main__.plan_coverage_errors` (about line 544) already does that, and the step runner uses it at about line 774. The real gaps in item 1 are narrower:
-  - The retry prompt must be shown to carry the refusal back to the model. Implement checks this first.
+## Review findings on the draft
+- **RV-1, a defect I corrected.** The draft's heading `### Implement-turn work (not declared tasks)` reads as a task-style identifier, because `Implement-turn` contains a hyphen. I ran `parse_tasks`, `plan_increments` and `validate_plan_coverage` on the draft. It failed with `Error: increment Implement-turn is declared in prose but not in the acp-tasks block.` With the heading renamed, as below, the same three calls return the four declared increments and no error. The renamed heading is "Work written by the implement turn, outside the declared tasks".
+- **RV-2, a gap I closed.** `tools/shoot.py` and `tests/test_shoot_tool.py` register the owed images, but no declared task owned either file. The implement turn writes both. Neither is under a denied prefix, so there is no merge problem.
+- **Confirmed, no change:**
+  - `DENIED_PREFIXES` is `AGENTS.md`, `CLAUDE.md`, `agents/`, `.claude/`, `.acp-orchestrator/`, `orchestration/` and `.github/workflows/`.
+  - No declared file falls under those prefixes, so `denied_paths` returns an empty list.
+  - The decisions file already exists and holds the consultation answers.
+- **Role gap, carried over.** The spec_specialist and ui_designer were not consulted by subagent this turn. Both gaps block nothing in dev. They are recorded under "Role contributions".
+
+## Corrections made to the earlier draft
+- **C-1, a denied file in a task.** The earlier `P1-profiles` owned `agents/developer.md` and `agents/team_lead.md`. `agents/` is in `DENIED_PREFIXES`, so `unmerged_file_errors` refuses it under R-OG-90.1. The task is dropped, and the implement turn writes both profiles on the task branch.
+- **C-2, decision labels read as increments.** `**D-1.**` to `**D-9.**` match `INCREMENT_BOLD_RE`. They are now "Decision 1" and so on.
+- **C-3, the plan-review gate already exists.** `__main__.plan_coverage_errors` (about line 544) runs `parse_tasks` and `validate_plan_coverage`, and the step runner uses it at about line 774. The real gaps in item 1 are narrower:
+  - The retry prompt must carry the exact refusal back to the model. Implement checks this first.
   - Nothing counts identical failures.
   - The plan-review prompt text must not let the reviewer claim a verdict.
-- **C-4, item 5 entry points.** The real code paths are `state.set_step_choice` and `set_step_choice_in_transaction`, and the `CHOICE_CHANGE_STATUSES = ("failed", "pending")` constant. They also include the `choose` verb in `bridge.py` (about line 792), which has no `acknowledge_uncertain` field, and `server.choice_panel` and `app.js`. The retry-side refusal already supports `acknowledge_uncertain`. Implement decides the path for `retry --agent --model` and the page action.
+- **C-4, item 5 entry points.** The real code paths are `state.set_step_choice`, `set_step_choice_in_transaction` and `CHOICE_CHANGE_STATUSES = ("failed", "pending")`. They also include the `choose` verb in `bridge.py` (about line 792), which has no `acknowledge_uncertain` field, plus `server.choice_panel` and `app.js`. The retry-side refusal already supports `acknowledge_uncertain`. Implement decides the path for `retry --agent --model` and the page action.
 - **C-5, the existing test that item 5 inverts.** `tests/test_step_retry.py::test_a_running_passed_or_uncertain_step_is_refused_and_nothing_changes` asserts the refusal, so item 5 updates it.
 - **C-6, the CLI has no usage command.** `agents list` shows no usage, so a new `python -m orchestration usage` command is needed.
-- **C-7, the usage inventory is wider than the draft listed.** The static scan needs an allowlist.
+- **C-7, the usage inventory is wider than the request listed.** The static scan needs an allowlist.
   - Places that format or read usage outside `usage_state`:
     - `views_json.provider_cards` and `usage_readings`
     - `server.agent_usage_panel` and its window renderer
@@ -61,27 +70,31 @@ Plan review found two defects in the draft that the plan gate would have refused
     - the browser formatting in `web/assets/app.js` (about lines 1347 to 1382)
     - `bridge.usage_reading` and the `usage` action
   - `transcripts.py` shows token usage, which is a different thing and goes on the allowlist.
-  - No header, Runs list, Map or Consult usage display was found in the code. Implement confirms this. If one is absent, the clause states that the place shows no usage. If present, it calls the function.
-- **C-8, already-drafted lesson clauses.** `spec/orchestrator_lessons.md` already carries R-OG-L10.x to L13.x. `P0-spec` folds those into R-OG-95 to R-OG-99. It does not write them from scratch. The French mirror carries the matching L-sections.
+  - No header, Runs list, Map or Consult usage display was found in the code. Implement confirms this. If a place shows none, the clause says so. If one exists, it calls the function.
+- **C-8, the lesson clauses are already drafted.** `spec/orchestrator_lessons.md` already carries R-OG-L10.x to L13.x, and the French mirror carries the matching L-sections. `P0-spec` folds those into R-OG-95 to R-OG-99. It does not write them from scratch.
 
 ## Reconnaissance
-**Spec.** `spec/orchestrator_gui.md` and `.fr.md` (the pair). The highest clause is `### 94`, and the version table's first row is `v2.9.9`.
+**Spec.** `spec/orchestrator_gui.md` and `.fr.md` form the pair. The highest clause is `### 94`, and the version table's first row is `v2.9.9`.
 - Clauses to amend: `### 81` (R-OG-81.1/.2), `### 89` (usage never empty), `### 85` (delivery state), `### 83`, `### 91` (R-OG-91.2), `### 90`, and the usage-limit stop R-OG-37/38.
 - New clauses: R-OG-95 to R-OG-99, one per item.
 - Lessons: `spec/orchestrator_lessons.md` and `.fr.md` hold L10 to L13 with draft clauses.
 
 **Item 1.**
 - Prompts and profiles:
-  - `backends.py` lines about 481 (plan prompt) and 504 to 508 (plan-review prompt).
+  - `backends.py` at about line 481 (plan prompt) and about lines 504 to 508 (plan-review prompt).
   - `agents/developer.md:29` and `agents/team_lead.md:23` (rule 13).
-- `parallel.py`: `TASKS_BLOCK_RE` (44), `parse_tasks` (91, with its refusal naming both shapes), `plan_increments` (160) and `validate_plan_coverage` (223).
-- Denial list: `DENIED_PREFIXES` (454) and `unmerged_file_errors` (203).
+- `parallel.py`:
+  - `TASKS_BLOCK_RE` (44)
+  - `parse_tasks` (91, with its refusal naming both shapes)
+  - `plan_increments` (160)
+  - `validate_plan_coverage` (223)
+  - `DENIED_PREFIXES` (454)
+  - `unmerged_file_errors` (203)
 - Console gate: `__main__.plan_coverage_errors` (about 544), called at about 774, with the `Error:` line placed at the front of `result`.
 - Retry loop: `__main__.py` about 1144 to 1250 (`retries_used`, `max_retries`, `store.retry`). `server.py:841` also calls `parse_tasks`, for display only.
 
 **Item 2.**
-- `views_json.usage_state` is at 1557. `reading_summary`, `most_consumed_window`, `usage_reason`, `NO_USAGE_CLIENTS` and `UNREADABLE_USAGE` sit beside it.
-- The other places are listed in C-7.
+- `views_json.usage_state` is at 1557. `reading_summary`, `most_consumed_window`, `usage_reason`, `NO_USAGE_CLIENTS` and `UNREADABLE_USAGE` sit beside it. The other places are in C-7.
 - Tests to extend: `tests/test_usage_state.py`, `tests/test_web_usage.py`, `tests/test_web_usage_page.py` and `tests/test_usage_limit_stop.py`.
 - Fixtures: `tests/fixtures/usage/` already holds agy, claude, codex and vibe variants.
 - Screenshots: `tools/shoot.py`. `tests/test_shoot_tool.py` enforces owed images (R-OG-38.3/.6).
@@ -109,17 +122,18 @@ Plan review found two defects in the draft that the plan gate would have refused
   - Each result is recorded with host, interpreter and `git rev-parse HEAD`.
 
 ## Role contributions
-Each consulted role ran through one subagent.
-- **spec_specialist:** unavailable as a subagent this turn (gap). Its work is `P0-spec`, with the lessons draft already present. It is not blocking in dev.
+- **spec_specialist:** not run as a subagent this turn (gap, blocks nothing in dev). Its work is `P0-spec`, with the lessons drafts already present.
 - **developer:** consulted. Contributed C-3, C-4, C-6, C-7 and the commit-point findings for item 4.
 - **tester:** consulted. Contributed the checks listed under "Checks".
 - **itso:** consulted. Contributed the masking rules and the console-commit and retry-action rules under "Security conditions".
-- **ux_analyst:** consulted. Flow contract under "UX flow contract".
-- **ui_designer:** not run, because it follows the UX flow contract. It is recorded as "to consume the contract at implement": these are wording and placement changes on existing cards, with no new component. Reopen if the screenshots show a layout problem. A gap that blocks nothing in dev.
+- **ux_analyst:** consulted. Contributed the flow contract under "UX flow contract".
+- **ui_designer:** not run, because it follows the UX flow contract. It is recorded as "to consume the contract at implement". These are wording and placement changes on existing cards, with no new component. Reopen if the screenshots show a layout problem. This gap blocks nothing in dev.
 - **documentalist:** `P3-docs` owns the notes. Its review comes at the end of the run.
 - **analyst:** no impact, because the request is fully specified.
 - **architect:** no impact. There is no new component. The one-function rule reuses `usage_state`, and the identical-failure count is local to the retry loop.
 - **dba_dwh_specialist:** no impact. There is no schema change. "Delivered by hand" is derived from git, and the audit row reuses the existing table.
+
+The UX and UI contributions match the task scope. Items 2, 3 and 5 change visible wording, badges and a confirmation dialog, so the UX flow contract applies. Items 1 and 4 change no interface.
 
 ## Lessons from earlier reviews
 | Class of error (earlier runs) | Rule | Acceptance check, from the first increment |
@@ -132,21 +146,21 @@ Each consulted role ran through one subagent.
 | Unclean tree and blocked delivery (L10, L11) | Console-owned commits are asserted by test. | A stub review step: clean tree, delivery succeeds. |
 | Usage-limit notice returned as a plan (f62ad1aaa483) | Resume after each stop and commit before stopping. | The R-OG-37 tests stay green. |
 | A task owns a file the console never merges (v2.9.7) | Run `unmerged_file_errors` on this plan. | Declared files avoid `orchestration/`, `agents/` and `AGENTS.md`. |
+| A plan heading that reads as an undeclared increment (RV-1) | No heading or bold lead may start with a hyphenated or digit-bearing token unless a task declares it. | `validate_plan_coverage` on this plan returns no error. |
 
 ## Decisions
-- **Decision 1 (identical failures).** The count compares the normalized result text, with paths and timestamps stripped. At 3 the step stops with "stopped after 3 identical failures: <quoted result>". A different text resets the count. The check is added in the step-runner retry loop in `__main__.py`, beside `retries_used`, and in the web and bridge retry path if one exists. This is independent of `--max-retries`.
+- **Decision 1 (identical failures).** The count compares the normalized result text, with paths and timestamps stripped. At 3 the step stops with "stopped after 3 identical failures: <quoted result>". A different text resets the count. The check sits in the step-runner retry loop in `__main__.py`, beside `retries_used`, and in the web and bridge retry path if one exists. It is independent of `--max-retries`.
 - **Decision 2 (shared constant).** `TASKS_BLOCK_EXAMPLE` lives in `orchestration/parallel.py`. It is a fence with a bare list of two tasks with `id`, `depends_on` and `files`.
-  - The plan and plan-review prompts import it. The two profiles carry its text verbatim, written by implement.
-  - The spec carries the same block.
-  - A test checks all four places, plus the spec block, and parses the example with `parse_tasks`. It also asserts that `{"tasks": [...], "x": 1}` is refused.
+  - The plan and plan-review prompts import it. The two profiles carry its text verbatim, written by implement. The spec carries the same block.
+  - A test checks all four places plus the spec block, and parses the example with `parse_tasks`. It also asserts that `{"tasks": [...], "x": 1}` is refused.
 - **Decision 3 (plan-review gate).** The existing `plan_coverage_errors` gate stays. The review prompt tells the reviewer that the console's parser verdict decides and that it must not claim "validated". The retry prompt carries the exact refusal.
 - **Decision 4 (usage scan).** A static test scans `orchestration/**/*.py` and `web/assets/app.js` for usage formatting outside the one function. The allowlist is the function itself plus token-usage code in `transcripts.py`.
 - **Decision 5 (reading content).** `reading_summary` gains `age` and `stale`. The reset date is shown in the operator's time zone. An exhausted window says what the console does under R-OG-37/38. Vibe and Ollama carry their own content. Every failure uses one of the closed reasons. A new `usage` command prints the same function's output.
-- **Decision 6 (real client readings).** Read on this machine, Windows and WSL, through a masking writer. The writer is an allowlist (percent, window, rounded reset, plan class, version, state). It is not a redaction regex. A client that cannot run here gets a fixture "not run: <reason>", and no figure is invented.
+- **Decision 6 (real client readings).** Read on this machine, Windows and WSL, through a masking writer. The writer is an allowlist (percent, window, rounded reset, plan class, version, state), not a redaction regex. A client that cannot run here gets a fixture "not run: <reason>", and no figure is invented.
 - **Decision 7 (delivered by hand).** A run in "delivery failed" whose waiting commit is an ancestor of `main` reads "completed, delivered by hand" with the merge commit. This uses `git merge-base --is-ancestor`, never a run-supplied value. A successful `deliver` clears the failed mark.
 - **Decision 8 (console report commit).** After a passed read-only step, the console commits only that step's report path. The path is an explicit list, the run id is validated as hex, and no `git add -A` is used. A refused delivery lists the files, the writing step and the one commit command.
-- **Decision 9 (uncertain step).** Both the `choose` and retry paths accept an uncertain step when the operator acknowledges. The audit row records the acknowledgement, and the page action keeps its confirmation and same-origin check.
-- **Open decision, defaulted.** None blocks. The spec amendment of R-OG-91.2 lands first.
+- **Decision 9 (uncertain step).** Both the `choose` and retry paths accept an uncertain step when the operator acknowledges. The audit row records the acknowledgement. The page action keeps its confirmation and same-origin check.
+- **Open decisions, defaulted.** None blocks. The spec amendment of R-OG-91.2 lands first.
 
 ## Security conditions (ITSO)
 - Fixtures contain no account ids, emails, org names, tokens, absolute home paths, session ids, exact timestamps or reset identifiers.
@@ -174,7 +188,7 @@ Each consulted role ran through one subagent.
 ## Checks
 - **Item 1:**
   - The example is in all places and parses.
-  - A stub model that keeps writing the wrong shape gets one refusal text, a retry at 1 and 2, and a stop at 3.
+  - A stub model that keeps writing the wrong shape gets one refusal text, a retry at 1 and 2, and a stop at 3, never 24.
   - A different failure resets the count.
   - `{"tasks": [...], "x": 1}` is refused.
 - **Item 2:**
@@ -199,10 +213,11 @@ Each consulted role ran through one subagent.
   - An argparse test through `python -m orchestration`: exit code, stderr text, and `--help` listing the flag.
   - A served confirmation test and a screenshot.
 - **Screenshots:** register every new view in `tools/shoot.py`'s owed-image list, so that a missing image fails `tests/test_shoot_tool.py`.
+- **Plan gate:** `parse_tasks` and `validate_plan_coverage` on this plan return the four tasks and no error. I ran this and it passed.
 - **Full suite:** Windows and WSL at the final SHA, with the real result and host, interpreter and SHA. A failure is named with its cause. No run on an earlier tree is cited.
 
 ## Increments and tasks
-Declared tasks own only files that a task merge carries. All code under `orchestration/`, the two `agents/` profiles, `orchestration/pins.py` and `.gitignore` are written on `task/v2.9.10` by the implement turn (D-8 of run 6b88cd91ef8c). No declared task writes any of them.
+Declared tasks own only files that a task merge carries. All code under `orchestration/`, the two `agents/` profiles, `orchestration/pins.py`, `tools/shoot.py`, `tests/test_shoot_tool.py` and `.gitignore` are written on `task/v2.9.10` by the implement turn (D-8 of run 6b88cd91ef8c). No declared task writes `orchestration/`, `agents/` or `AGENTS.md`.
 
 ```acp-tasks
 [
@@ -214,7 +229,7 @@ Declared tasks own only files that a task merge carries. All code under `orchest
 ```
 
 ### P0-spec: one clause per item, EN and FR, one landing
-- The `spec_specialist` writes these clauses. Each carries an RFC 2119 keyword, a stable id and a *Check:*. They fold in the drafts of R-OG-L10 to L13 that are already in the lessons file.
+- The `spec_specialist` writes these clauses. Each carries an RFC 2119 keyword, a stable id and a *Check:*. They fold in the R-OG-L10 to L13 drafts already in the lessons file.
   - R-OG-95: the acp-tasks block. It accepts a bare list or `{"tasks": [...]}` with no other key, shows the literal example, has the console run the parser before accepting a review, and stops at 3 identical failures. Amends R-OG-81.
   - R-OG-96: usage everywhere through one function, closed reasons, age, reset date, Vibe and Ollama content. Amends R-OG-89.
   - R-OG-97: delivered by hand. Amends R-OG-85.
@@ -228,7 +243,7 @@ Declared tasks own only files that a task merge carries. All code under `orchest
 - Acceptance: the spec gate passes at the new blobs.
 
 ### P1-usage-fixtures: real client readings (item 2)
-- `tools/read_usage.py` reads claude, codex, agy, vibe and ollama on Windows and WSL, and the openrouter, qwen and kimi cards. It writes masked output with the allowlist writer.
+- `tools/read_usage.py` reads claude, codex, agy, vibe and ollama on Windows and WSL, plus the openrouter, qwen and kimi cards. It writes masked output with the allowlist writer.
 - Fixtures are `tests/fixtures/usage/<client>-<version>.txt`. Each states its source and client version, or "not run: <reason>".
 - Acceptance: the masking scan passes and its plant reddens it.
 
@@ -240,7 +255,7 @@ Seven test modules, listed in the task block above, each with a plant that redde
 - `docs/releases/v2.9.10.md` and the `CHANGELOG.md` `[Unreleased]` entries cover every item.
 - The documentalist also updates `old_spec/acpgen_and_monitor.spec` Part A at the end of the run and re-pins.
 
-### Implement-turn work (not declared tasks)
+### Work written by the implement turn, outside the declared tasks
 Code is written in this serial order: item 1, then 4, then 3, then 5, then 2. Each step stays on the task branch.
 1. Item 1:
    - the `TASKS_BLOCK_EXAMPLE` constant
@@ -249,7 +264,7 @@ Code is written in this serial order: item 1, then 4, then 3, then 5, then 2. Ea
    - the retry-prompt refusal check
    - the identical-failure stop
 2. Item 4: the console report commit and the unclean-tree message.
-3. Item 3: the "delivered by hand" derivation in `views.py`, the state and the list and run page.
+3. Item 3: the "delivered by hand" derivation in `views.py`, the state, and the list and run page.
 4. Item 5: the `choose` and retry paths, `choice_panel` and `app.js`.
 5. Item 2:
    - the one function
@@ -258,14 +273,14 @@ Code is written in this serial order: item 1, then 4, then 3, then 5, then 2. Ea
    - the `usage` command
    - the age and refresh
    - the Vibe and Ollama content
-
-Then comes the final verification.
+6. Then the final verification.
 
 ## Shared files that force serial work
 - `orchestration/backends.py`: items 1 and 4.
 - `orchestration/web/views_json.py` and `orchestration/web/server.py`: items 2, 3 and 5.
 - `orchestration/state.py`, `orchestration/__main__.py` and `orchestration/bridge.py`: items 1, 3, 4 and 5.
 - `orchestration/web/assets/app.js`: items 2 and 5.
+- `tools/shoot.py` and `tests/test_shoot_tool.py`: items 2, 3 and 5.
 - `tests/test_step_retry.py`: item 5 only, owned by `P2-tests`.
 - None of the `orchestration/` files is declared by a task. The implement turn writes them serially in the order above.
 - `CHANGELOG.md` is owned by `P3-docs` alone. The spec pair is owned by `P0-spec` alone.
@@ -276,3 +291,9 @@ Then comes the final verification.
 - Spec gate green at the new blobs. The ITSO verdict is re-issued after the re-pin, and in dev it is a reservation.
 - Delivery: a console `--no-ff` merge into `main`. If delivery fails, the note prints the exact command.
 - No branch is deleted.
+
+## Decisions recorded (for implement to commit to the decisions file)
+- RV-1: renamed the implement-turn heading so the plan gate accepts the plan. Reason: the hyphenated token read as an undeclared increment.
+- RV-2: `tools/shoot.py` and `tests/test_shoot_tool.py` are written by the implement turn. Reason: no declared task owns them, and they are not denied paths.
+- Reservation, owner spec_specialist: its consultation did not run as a subagent. Reopen if P0-spec's clauses contradict the lessons file.
+- Reservation, owner ui_designer: it consumes the UX contract at implement. Reopen if the screenshots show a layout problem.
