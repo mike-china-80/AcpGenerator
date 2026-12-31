@@ -178,16 +178,17 @@ def plan_increments(plan_text):
     """The task-style identifiers of the increments a plan declares in prose, in order.
 
     An increment is a heading or a bold paragraph lead whose first token is a
-    task-style identifier: it starts with a letter and carries a digit or a hyphen
+    task-style identifier: it starts with a letter and carries a digit
     (`L0`, `L1b`, `P1-plan-gate`), which the structural headings of a plan
-    (`Context`, `Waves`, `Shared files that force serial work`) never carry.
+    (`Context`, `Shared files that force serial work`, `Required-role gaps`) never
+    carry. A hyphen alone is an ordinary compound word.
     """
 
     found = []
     for pattern in (INCREMENT_HEADING_RE, INCREMENT_BOLD_RE):
         for match in pattern.finditer(plan_text or ""):
             identifier = match.group(1)
-            if not any(char.isdigit() for char in identifier) and "-" not in identifier:
+            if not any(char.isdigit() for char in identifier):
                 continue
             if identifier not in found:
                 found.append(identifier)
