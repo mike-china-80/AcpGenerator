@@ -22,7 +22,9 @@ for _entry in (REPO_ROOT, TESTS_DIR):
     if str(_entry) not in sys.path:
         sys.path.insert(0, str(_entry))
 
+import support.seed_orchestration as seeder  # noqa: E402
 import support.web_fixtures as fixtures  # noqa: E402
+from unittest import mock  # noqa: E402
 from orchestration import bridge  # noqa: E402
 from orchestration.web import server, views_json  # noqa: E402
 
@@ -272,6 +274,75 @@ class ServedResponseTests(unittest.TestCase):
     def test_the_providers_page_serves_one_control_end_to_end(self):
         _status, _headers, body = self.running.get("/providers")
         self.assertEqual(read_usage_controls(body), 1)
+
+
+class NoReadingSentenceTests(unittest.TestCase):
+    """`R-OG-89.1` as amended by v2.9.9: one reworded sentence, on both pages, never the old one.
+
+    The all-sources-empty sentence says `No source gave a usage value for this provider.` and
+    never claims the CLI reported no percentage - a client whose CLI carries `/usage` (Vibe)
+    does report one through it (`R-OG-52.3`).
+    """
+
+    OLD_SENTENCE = "The provider's CLI reported no usage percentage and no other source gave a value."
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.root = Path(self.directory.name) / "state"
+        self.root.mkdir()
+        fixtures.write_host_state(self.root)
+        seeder.seed(self.root, runs=1, running=False, questions=False)
+        path = self.root / bridge.USAGE_DIRECTORY / "mistral.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({
+            "version": bridge.READING_VERSION, "provider": "mistral",
+            "source": bridge.NO_SOURCE, "read_at": "2026-12-31T12:00:00Z",
+            "windows": [], "notices": [], "cli_version": "3.2.9",
+            "reason": bridge.REFUSAL_NO_READING,
+        }), encoding="utf-8")
+
+    def providers_page(self):
+        return server.render_providers_page(
+            views_json.host_snapshot(self.root), views_json.usage_readings(self.root),
+            "127.0.0.1:1", "ENFORCED",
+        )
+
+    def launch_page(self):
+        with mock.patch(
+            "orchestration.backends.agent_server_command", lambda kind: f"/usr/bin/{kind}"
+        ):
+            return server.render_launch_page(
+                "127.0.0.1:1", "ENFORCED", root=self.root, roles=(), step_agents=None,
+            )
+
+    def test_both_pages_carry_the_reworded_sentence_byte_identically(self):
+        providers = self.providers_page()
+        launch = self.launch_page()
+        sentence = bridge.REFUSAL_NO_READING
+        self.assertIn(sentence, providers)
+        self.assertIn(sentence, launch)
+        self.assertEqual(providers.count(sentence), 1)
+        self.assertEqual(launch.count(sentence), 1)
+
+    def test_the_old_sentence_is_on_no_served_page(self):
+        for body in (self.providers_page(), self.launch_page()):
+            self.assertNotIn(self.OLD_SENTENCE, body)
+        script = (ASSETS / "app.js").read_text(encoding="utf-8")
+        self.assertNotIn(self.OLD_SENTENCE, script)
+        for asset in ASSETS.iterdir():
+            self.assertNotIn(self.OLD_SENTENCE, asset.read_text(encoding="utf-8", errors="replace"))
+
+    def test_a_planted_second_wording_on_one_page_reddens_the_equality(self):
+        def served_sentence(body):
+            found = re.findall(r'data-usage-sentence>([^<]*)<', body)
+            self.assertTrue(found, "no usage sentence served")
+            return found
+        launch = served_sentence(self.launch_page())
+        planted = self.providers_page().replace(
+            bridge.REFUSAL_NO_READING, "The CLI gave nothing.", 1,
+        )
+        self.assertNotEqual(served_sentence(planted), launch)
 
 
 if __name__ == "__main__":
