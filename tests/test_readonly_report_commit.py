@@ -59,7 +59,7 @@ class Base(unittest.TestCase):
         path.write_text(text, encoding="utf-8")
 
     def porcelain(self):
-        return git(self.repo, "status", "--porcelain").splitlines()
+        return git(self.repo, "status", "--porcelain", "--untracked-files=all").splitlines()
 
     def record(self, step, status="passed", **options):
         return delivery.record_report(self.repo, self.run, step, status, log=self.logs.append, **options)

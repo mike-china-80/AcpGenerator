@@ -802,7 +802,8 @@ def run_control(root, request):
             try:
                 with store.lock(run_id):
                     old, new = store.set_step_choice(
-                        run_id, step, agent or None, model or None, actor="web")
+                        run_id, step, agent or None, model or None, actor="web",
+                        acknowledge_uncertain=request.get("acknowledge_uncertain") is True)
             except WorkflowError as exc:
                 return {"code": DECLINED, "reason": str(exc)}
             return {"code": OK, "action": verb, "run": run_id, "step": step,
@@ -2038,7 +2039,13 @@ def ollama_probe(host=OLLAMA_HOST, port=OLLAMA_PORT, timeout=None, now=None, int
     result = None
     if isinstance(version, dict) and isinstance(version.get("version"), str):
         tags = loopback_json(port, "/api/tags", host=host, timeout=wait)
-        result = {"version": version["version"][:64], "models": _probe_models(tags)}
+        running = loopback_json(port, "/api/ps", host=host, timeout=wait)
+        loaded = [
+            {"name": row["name"], "context_length": row["context_length"]}
+            for row in (running or {}).get("models") or []
+            if isinstance(row, dict) and isinstance(row.get("name"), str)
+            and isinstance(row.get("context_length"), int)] if isinstance(running, dict) else []
+        result = {"version": version["version"][:64], "models": _probe_models(tags), "loaded": loaded}
     _PROBE_MEMORY[key] = (clock, result)
     return result
 

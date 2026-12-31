@@ -11,6 +11,7 @@ from time import monotonic, time as wall_time
 
 from .acp import AcpClient, AcpTransport, refuse_interactive, client_environment
 from . import control
+from .parallel import TASKS_BLOCK_EXAMPLE, TASKS_BLOCK_RULE
 from .agents import iter_processes
 from .state import WorkflowError
 from .transcripts import redact_text
@@ -532,6 +533,15 @@ STEP_TASKS = {
         "implement until that list is empty."
     ),
 }
+
+# R-OG-95.1: one literal example of the acp-tasks block, shared by every place a model is told to write it.
+STEP_TASKS["plan"] += "\n\n" + TASKS_BLOCK_RULE
+STEP_TASKS["plan-review"] += (
+    " The console, not you, decides whether the block is valid: before your result is accepted it runs "
+    "parse_tasks and validate_plan_coverage on the plan and puts the parser's exact refusal in front of you on "
+    "the retry. Never write that the plan was 'validated' or 'validated programmatically' on your own word; "
+    "read the console's verdict, and if you ran the parser yourself, quote what it printed.\n\n" + TASKS_BLOCK_RULE
+)
 
 
 def _valid_outcome(obj):

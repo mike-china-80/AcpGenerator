@@ -322,6 +322,91 @@ def shoot(browser, url, target, width, scheme, height=HEIGHT, reduced_motion=Fal
         shutil.rmtree(profile, ignore_errors=True)
 
 
+#: The pages the v2.9.10 screenshots owe: the list, the run pages of items 3 and 5, Providers, Launch.
+V2910_PAGES = ("/", "/runs/{run}", "/runs/{run2}", "/runs/{run3}", "/providers", "/launch", "/ollama")
+#: The click that opens the uncertain-step confirmation (item 5) on the third run's page.
+V2910_CLICK = (
+    "window.addEventListener('load', function () { var b = document.querySelector("
+    "'[data-action=choose]'); if (b && !/runs$/.test(location.pathname)) { "
+    "var m = document.getElementById('choose-model'); if (m) { m.value = 'claude-sonnet-5-5'; } "
+    "b.click(); } });")
+
+
+def v2910_build(root):
+    """Seed the screenshots of v2.9.10 (items 2, 3, 5): a real temporary git repository for the
+    delivered-by-hand run, an uncertain step, and one stored reading per state. No secret."""
+
+    import subprocess
+    from datetime import datetime, timedelta, timezone
+
+    from orchestration import bridge
+    from orchestration.state import Store
+    from orchestration.views import WAITING_COMMIT_MARK
+
+    workspace = Path(root).parent
+
+    def git(*args):
+        return subprocess.run(
+            ["git", "-c", "user.name=T", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
+             *args], cwd=workspace, capture_output=True, text=True, check=True).stdout.strip()
+
+    git("init", "-q", "-b", "main")
+    (workspace / "AGENTS.md").write_text("# AGENTS.md\n", encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-q", "-m", "base")
+    git("checkout", "-q", "-b", "task/v9")
+    (workspace / "work.txt").write_text("merged by hand\n", encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-q", "-m", "task work")
+    merged_tip = git("rev-parse", "HEAD")
+    git("checkout", "-q", "main")
+    git("merge", "-q", "--no-ff", "-m", "Merge task/v9", "task/v9")
+    git("checkout", "-q", "-b", "task/v10")
+    (workspace / "other.txt").write_text("not merged\n", encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-q", "-m", "other work")
+    waiting_tip = git("rev-parse", "HEAD")
+    store = Store(Path(root))
+    try:
+        steps = [("plan", []), ("implement", []), ("review", [])]
+        by_hand = store.create("vibe", "Release v9: delivered by hand", steps, phase="dev")
+        failed = store.create("vibe", "Release v10: delivery refused", steps, phase="dev")
+        uncertain = store.create("vibe", "Release v11: implement is uncertain", steps,
+                                 choices={"implement": ("vibe", "mistral-large-4-0")}, phase="dev")
+        with store.write():
+            store.db.execute("UPDATE steps SET status = 'passed' WHERE run_id IN (?, ?)", (by_hand, failed))
+            store.db.execute("UPDATE steps SET status = 'passed' WHERE run_id = ? AND name = 'plan'", (uncertain,))
+            store.db.execute("UPDATE steps SET status = 'uncertain' WHERE run_id = ? AND name = 'implement'",
+                             (uncertain,))
+        store.set_delivery_error(by_hand, f"Delivery refused: the tree was not clean.\n{WAITING_COMMIT_MARK}{merged_tip}")
+        store.set_delivery_error(failed, f"Delivery refused: the tree was not clean.\n{WAITING_COMMIT_MARK}{waiting_tip}")
+    finally:
+        store.close()
+
+    def stamp(delta):
+        return (datetime.now(timezone.utc) - delta).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def window(percent, name, days=2):
+        reset = (datetime.now(timezone.utc) + timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        return {"name": name, "percent": percent, "reset": "", "reset_at": reset,
+                "exhausted": percent == 100, "refused": ""}
+
+    readings = {
+        "anthropic": dict(windows=[window(73, "Current session", 0)], read_at=stamp(timedelta(minutes=12))),
+        "openai": dict(windows=[window(100, "Weekly", 3)], read_at=stamp(timedelta(minutes=3))),
+        "google": dict(windows=[window(40, "Gemini weekly limit", 5)], read_at=stamp(timedelta(days=2))),
+        "mistral": dict(windows=[window(10, "5h window", 0)], read_at=stamp(timedelta(minutes=30)),
+                        plan="Pro", payg="on"),
+    }
+    for slug, extra in readings.items():
+        path = bridge.reading_path(Path(root), slug)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({
+            "version": bridge.READING_VERSION, "provider": slug, "source": bridge.SOURCE_CLI,
+            "notices": [], "cli_version": "1.0", "reason": "", "plan": "", "payg": "", **extra}), encoding="utf-8")
+    return [by_hand, failed, uncertain]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--pages", default=",".join(DEFAULT_PAGES))
@@ -333,6 +418,9 @@ def main(argv=None):
                         help="a stylesheet appended to app.css (a theme offered, not adopted)")
     parser.add_argument("--extra-js", default="",
                         help="a script appended to app.js (to reach what a screenshot cannot)")
+    parser.add_argument("--scenario", default="", choices=("", "v2910"),
+                        help="v2910: the seed of the v2.9.10 screenshots (delivered by hand, an uncertain step, "
+                             "one usage reading per state); its pages default to V2910_PAGES")
     parser.add_argument("--dump-dom", action="store_true", help="write each page's DOM too")
     parser.add_argument("--reduced-motion", action="store_true",
                         help="emulate prefers-reduced-motion: reduce")
@@ -350,7 +438,16 @@ def main(argv=None):
 
     out = Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
-    running = fixtures.RunningServer(runs=3, running=True, questions=True)
+    if args.scenario == "v2910":
+        running = fixtures.RunningServer(build=v2910_build, running=False, questions=False)
+        if args.pages == ",".join(DEFAULT_PAGES):
+            args.pages = ",".join(V2910_PAGES)
+        if args.extra_js == "":
+            click = Path(tempfile.mkdtemp(prefix="acp-v2910-")) / "click.js"
+            click.write_text(V2910_CLICK, encoding="utf-8")
+            args.extra_js = str(click)
+    else:
+        running = fixtures.RunningServer(runs=3, running=True, questions=True)
     failed = []
     proxy = None
     origin = running.origin
@@ -359,9 +456,14 @@ def main(argv=None):
     try:
         for page in args.pages.split(","):
             served = page.replace("{run}", running.run_ids[0])
+            for number in (2, 3):
+                if len(running.run_ids) >= number:
+                    served = served.replace("{run%d}" % number, running.run_ids[number - 1])
             for theme in args.themes.split(","):
                 for width in map(int, args.widths.split(",")):
-                    target = out / file_name(page.replace("{run}", "run"), theme, width)
+                    target = out / file_name(
+                        page.replace("{run}", "run").replace("{run2}", "run2").replace("{run3}", "run3"),
+                        theme, width)
                     scheme = "dark" if theme == "dark" else "light"
                     seen = shoot(browser, themed(origin + served, theme), target, width, scheme,
                                  page_height(width, args.height), args.reduced_motion,

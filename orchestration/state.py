@@ -1894,9 +1894,15 @@ class Store:
     #: `R-OG-91.2`: the only step statuses whose agent and model may change. A step
     #: that is running, passed or uncertain keeps the pair it ran with.
     CHOICE_CHANGE_STATUSES = ("failed", "pending")
+    #: `R-OG-99`: an uncertain step may change too, but only when the operator acknowledges that it
+    #: may have partly run (`--acknowledge-uncertain`); never automatically.
+    UNCERTAIN_CHOICE_REFUSAL = (
+        "The step {name} is uncertain: it may have partly run, and changing its agent and model will not "
+        "undo what it already did. Check for partial effects, then repeat the change with "
+        "--acknowledge-uncertain (acknowledge_uncertain: true on the page).")
     CHOICE_MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@+\-]{0,127}$")
 
-    def set_step_choice_in_transaction(self, run_id, name, agent, model):
+    def set_step_choice_in_transaction(self, run_id, name, agent, model, acknowledge_uncertain=False):
         """Change a step's agent and model **inside the caller's** transaction (`R-OG-91.1`).
 
         Allowed only for a step that is failed or pending (a stopped run's step is
@@ -1923,7 +1929,10 @@ class Store:
             (run_id, name)).fetchone()
         if step["status"] == "running" or live is not None:
             raise WorkflowError(f"The step {name} is running; stop the run before changing its agent and model.")
-        if step["status"] not in self.CHOICE_CHANGE_STATUSES:
+        if step["status"] == "uncertain" and not live:
+            if acknowledge_uncertain is not True:
+                raise WorkflowError(self.UNCERTAIN_CHOICE_REFUSAL.format(name=name))
+        elif step["status"] not in self.CHOICE_CHANGE_STATUSES:
             raise WorkflowError(
                 f"The step {name} is {step['status']}; only a failed, stopped or pending step can change "
                 "its agent and model.")
@@ -1934,20 +1943,25 @@ class Store:
         return old, new
 
     @staticmethod
-    def choice_outcome(step, old, new):
+    def choice_outcome(step, old, new, acknowledged=False):
         """The audit outcome of a change: the step and both pairs, never a secret."""
 
         def pair(value):
             return f"{value[0] or 'none'}/{value[1] or 'none'}"
 
-        return f"ok: {step} {pair(old)} -> {pair(new)}"
+        suffix = "; acknowledged partial effects" if acknowledged else ""
+        return f"ok: {step} {pair(old)} -> {pair(new)}{suffix}"
 
-    def set_step_choice(self, run_id, name, agent, model, actor="cli"):
+    def set_step_choice(self, run_id, name, agent, model, actor="cli", acknowledge_uncertain=False):
         """:meth:`set_step_choice_in_transaction` plus its audit row, as one transaction."""
 
         with self.write():
-            old, new = self.set_step_choice_in_transaction(run_id, name, agent, model)
-            self.audit(action="control:choose", outcome=self.choice_outcome(name, old, new),
+            old, new = self.set_step_choice_in_transaction(
+                run_id, name, agent, model, acknowledge_uncertain=acknowledge_uncertain)
+            step = next(row for row in self.steps(run_id) if row["name"] == name)
+            self.audit(action="control:choose",
+                       outcome=self.choice_outcome(
+                           name, old, new, acknowledged=acknowledge_uncertain is True and step["status"] == "uncertain"),
                        run_id=run_id, actor=actor)
         return old, new
 

@@ -43,6 +43,23 @@ from .control import INTERRUPT
 #: The fenced block the plan declares its tasks in.
 TASKS_BLOCK_RE = re.compile(r"^```acp-tasks[ \t]*\n(.*?)\n```[ \t]*$", re.M | re.S)
 
+#: The one literal example of the block (`R-OG-95.1`): every place a model is told to
+#: write the block carries exactly this text, so the instructions cannot drift.
+TASKS_BLOCK_EXAMPLE = (
+    "```acp-tasks\n"
+    "[\n"
+    '  {"id": "T1", "depends_on": [], "files": ["src/a.py", "tests/test_a.py"]},\n'
+    '  {"id": "T2", "depends_on": ["T1"], "files": ["docs/a.md"]}\n'
+    "]\n"
+    "```"
+)
+
+#: The sentence that says what the block is, shared by every prompt and profile.
+TASKS_BLOCK_RULE = (
+    "The acp-tasks block is a fenced JSON list, written exactly like this example "
+    '(a bare list, or {"tasks": [ ... ]} with no other key):\n\n' + TASKS_BLOCK_EXAMPLE
+)
+
 #: The default number of developers working at once (`R-OG-23.2`).
 DEFAULT_MAX_PARALLEL = 20
 

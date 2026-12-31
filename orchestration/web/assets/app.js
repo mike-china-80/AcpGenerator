@@ -452,7 +452,7 @@
     var action = row.querySelector('[data-field="action"]');
     if (action) {
       var button = action.querySelector("button");
-      var markable = run.state !== "completed" && run.state !== "failed";
+      var markable = run.state !== "completed" && run.state !== "completed, delivered by hand" && run.state !== "failed";
       if (markable && !button) {
         button = element("button", "action", "Mark failed");
         button.setAttribute("type", "button");
@@ -839,7 +839,7 @@
   var STATE_GROUPS = {
     all: null,
     active: ["running", "stop requested"],
-    completed: ["completed"],
+    completed: ["completed", "completed, delivered by hand"],
     failed: ["failed", "needs inspection", "completed, delivery failed"],
     waiting: "attribute"
   };
@@ -1249,6 +1249,7 @@
       pending.step = chosenStep ? chosenStep.value : "";
       pending.agent = chosenAgent ? chosenAgent.value : "";
       pending.model = chosenModel ? chosenModel.value.trim() : "";
+      pending.uncertain = !!option && option.getAttribute("data-status") === "uncertain";
       text(copy, "Confirm changing step " + pending.step + " of run " + pending.run + " from " +
         (option ? option.getAttribute("data-pair") : "its recorded pair") + " to " + pending.agent +
         " \u00b7 " + (pending.model || "the model it has") + "? The change is audited.");
@@ -1292,6 +1293,33 @@
         (pending.size ? " (" + pending.size + ")" : "") + "?");
     } else {
       text(copy, "Confirm " + pending.verb + " for run " + pending.run + "?");
+    }
+    /* `R-OG-99`: an uncertain step may have partly run. The dialog says so, asks for a checked
+     * box and keeps Confirm disabled until it is; Cancel keeps the default focus. */
+    var oldBox = dialog.querySelector("[data-partial-effects]");
+    if (oldBox) {
+      oldBox.remove();
+    }
+    var confirmButton = document.getElementById("confirm-accept");
+    confirmButton.disabled = false;
+    if (pending.verb === "choose" && pending.uncertain) {
+      text(document.getElementById("confirm-title"), "This step may have partly run");
+      text(copy, copy.textContent + " Changing the agent and model will not undo what it already did.");
+      var holder = element("p", "", "");
+      holder.setAttribute("data-partial-effects", "");
+      var box = document.createElement("input");
+      box.type = "checkbox";
+      box.id = "accept-partial";
+      box.setAttribute("data-accept-partial", "");
+      var label = element("label", "", " I accept partial effects");
+      label.setAttribute("for", "accept-partial");
+      holder.appendChild(box);
+      holder.appendChild(label);
+      copy.parentNode.insertBefore(holder, copy.nextSibling);
+      confirmButton.disabled = true;
+      box.addEventListener("change", function () { confirmButton.disabled = !box.checked; });
+    } else {
+      text(document.getElementById("confirm-title"), "Confirm this action");
     }
     dialog.showModal();
     var cancel = document.getElementById("confirm-cancel");
@@ -1348,38 +1376,35 @@
    * `<meter>` and its reset. `<meter>` carries its value as attributes, so the
    * page needs no inline style (`SEC-39f`). A value outside 0..100 draws no bar. */
   function windowNode(win) {
+    /* `R-OG-96.1`: every word comes from the server's one usage function (`win.text`,
+     * `win.word`, `win.limit_text`); this script draws them and formats no usage itself. */
     var line = element("p", "usage");
     line.setAttribute("data-window", win.name);
     var percent = win.percent;
     var inRange = typeof percent === "number" && percent >= 0 && percent <= 100;
-    if (win.exhausted) {
-      line.className = "usage exhausted";
+    if (percent === null || percent === undefined) {
+      line.className = win.css;
       line.setAttribute("data-level", "critical");
-      line.textContent = win.name + " exhausted, refused " + (win.refused || "-") + ".";
+      line.textContent = win.text + ".";
       return line;
     }
     if (!inRange) {
       line.className = "usage out-of-range";
-      line.textContent = win.name + ": " + percent +
-        "% used. Outside 0 to 100, so no gauge is drawn.";
+      line.textContent = win.text + ".";
     } else {
-      /* `R-OG-58.2`: the same levels and words the server writes. */
-      var level = percent >= 95 ? "critical" : (percent >= 80 ? "high" : "ok");
-      var word = percent >= 100 ? "exhausted"
-        : (percent >= 95 ? "almost exhausted" : (percent >= 80 ? "high usage" : ""));
-      line.setAttribute("data-level", level);
-      line.appendChild(document.createTextNode(win.name + ": " + percent + "% used"));
+      line.setAttribute("data-level", win.level);
+      line.appendChild(document.createTextNode(win.text));
       line.appendChild(document.createTextNode(" "));
       var bar = element("meter", "usage-meter", percent + "%");
-      bar.setAttribute("data-level", level);
+      bar.setAttribute("data-level", win.level);
       bar.setAttribute("role", "meter");
       bar.setAttribute("min", "0");
       bar.setAttribute("max", "100");
       bar.setAttribute("value", String(percent));
       line.appendChild(bar);
-      if (word) {
+      if (win.word) {
         line.appendChild(document.createTextNode(" "));
-        line.appendChild(element("strong", "usage-level", word));
+        line.appendChild(element("strong", "usage-level", win.word));
       }
     }
     if (win.reset_at) {
@@ -1389,8 +1414,10 @@
       line.appendChild(when);
       line.appendChild(document.createTextNode("."));
     } else if (win.reset) {
-      line.appendChild(document.createTextNode(
-        " Resets " + win.reset + ", as the CLI wrote it."));
+      line.appendChild(document.createTextNode(" " + win.reset_text + "."));
+    }
+    if (win.limit_text) {
+      line.appendChild(element("span", "usage-limit", " " + win.limit_text));
     }
     return line;
   }
@@ -1400,9 +1427,8 @@
    * measured value (`R-OG-20.5`'s rule, applied here). */
   function renderPlan(slug, reading) {
     var plan = document.querySelector('[data-plan-for="' + slug + '"]');
-    if (plan && reading) {
-      text(plan, "Plan: " + (reading.plan || "not reported") + ". Pay-as-you-go: " +
-        (reading.payg || "not reported") + ".");
+    if (plan && reading && reading.plan_line) {
+      text(plan, reading.plan_line + ".");
     }
   }
 
@@ -1465,7 +1491,7 @@
     var details = element("details", "usage-notes");
     details.appendChild(element("summary", "", "Details of the report"));
     details.appendChild(element("p", "cli-version",
-      "CLI version " + (reading.cli_version || "not reported") + "."));
+      "CLI version " + reading.cli_version + "."));
     var source = element("p", "usage-source", "Read from " + reading.source + " at ");
     var stamp = document.createElement("time");
     stamp.setAttribute("data-utc", reading.read_at || "");
@@ -1506,7 +1532,7 @@
         body: JSON.stringify({ confirm: true })
       })
         .then(function (response) { return response.json(); })
-        .then(function (reply) { renderUsage(slug, reply.reading); })
+        .then(function (reply) { renderUsage(slug, reply.summary); })
         .catch(function () { /* the card keeps its reading */ })
         .then(function () {
           done += 1;
@@ -1942,6 +1968,10 @@
     if (pending.verb === "choose") {
       body.agent = pending.agent;
       body.model = pending.model;
+      var partialBox = document.querySelector("[data-accept-partial]");
+      if (pending.uncertain && partialBox) {
+        body.acknowledge_uncertain = partialBox.checked;
+      }
     }
     if (pending.verb === "answer" || pending.verb === "unanswer") {
       body.attempt = parseInt(pending.attempt, 10);
@@ -2096,7 +2126,7 @@
             return;
           }
           if (reply.code === "ok" && reply.reading && reply.reading.windows.length) {
-            renderUsage(slug, reply.reading);
+            renderUsage(slug, reply.summary);
             text(slot, "Read at " + formatTime(reply.reading.read_at) + " from " +
               reply.reading.source + (reply.spawned === false ? " (stored reading)." : "."));
             return;

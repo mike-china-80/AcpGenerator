@@ -645,6 +645,65 @@ def record_plan(workspace, run, step, status, message, git_fn=None, log=print):
     return relative
 
 
+#: The read-only steps and the report file each one writes (`R-OG-98`, L11).
+REPORT_STEPS = ("review", "validate")
+_RUN_ID_RE = re.compile(r"[0-9a-f]{12}")
+_REPORT_PATH_RE = re.compile(r"docs/plans/run-([0-9a-f]{12})-(review|validate)\.md")
+
+
+def record_report(workspace, run, step, status, git_fn=None, log=print):
+    """Commit the report a read-only step wrote (`R-OG-98`, L11).
+
+    ``review`` and ``validate`` run read-only with git denied, so the report each writes,
+    ``docs/plans/run-<id>-<step>.md``, stays untracked and blocks the delivery. After the step
+    passes, on a ``task/*`` branch, the console commits that one file by explicit path (never
+    ``git add -A``); the run id must be 12 hex digits. Best-effort: a failure is logged, the step
+    is not failed, and the delivery refusal then names the file and the command.
+    """
+
+    if step not in REPORT_STEPS or status != "passed":
+        return None
+    run_id = str(run.get("id") if hasattr(run, "get") else run["id"])
+    if not _RUN_ID_RE.fullmatch(run_id):
+        log(f"{step}: report not committed (the run id is not 12 hex digits)")
+        return None
+    relative = Path("docs") / "plans" / f"run-{run_id}-{step}.md"
+    name = relative.as_posix()
+    if not (Path(workspace) / relative).is_file():
+        return None
+    git = git_fn or default_git
+    try:
+        if not current_task_branch(workspace, git):
+            return None
+        git(workspace, "add", "--", name)
+        if git(workspace, "diff", "--cached", "--quiet", "--", name, check=False).returncode:
+            git(workspace, "commit", "-m", f"docs(plan): run {run_id}, {step} report", "--", name)
+        log(f"{step}: report {name} committed by the console")
+    except (DeliveryError, OSError) as exc:
+        log(f"{step}: report {name} not committed ({exc}); commit it with: "
+            f"git add -- {name} && git commit -m \"docs(plan): {step} report\" -- {name}")
+        return None
+    return relative
+
+
+def unclean_tree_refusal(porcelain):
+    """The delivery refusal for an unclean tree: the files, the step that wrote each, one command."""
+
+    paths = []
+    for line in porcelain.splitlines():
+        if len(line) > 3:
+            path = line[3:].split(" -> ")[-1].strip().strip('"')
+            if path:
+                paths.append(path)
+    lines = ["Uncommitted changes in the worktree; commit them on the task branch first:"]
+    for path in paths:
+        match = _REPORT_PATH_RE.fullmatch(path)
+        lines.append(f"  {path}  ({'written by the ' + match.group(2) + ' step, which runs read-only' if match else 'not a step report'})")
+    joined = " ".join(paths)
+    lines.append(f'Commit them with one command: git add -- {joined} && git commit -m "docs: commit step files" -- {joined}')
+    return "\n".join(lines)
+
+
 def record_consultations(workspace, run, step, entries, git_fn=None, log=print):
     """Append the questions a step asked the Project Lead, with the answers, to the run's
     decisions file. ``entries`` is the OUTCOME's ``consulted`` list; anything else is ignored."""
@@ -815,7 +874,9 @@ def deliver(workspace, release=None, push=True, log=print, git_fn=None, branch=N
     if not task.startswith("task/"):
         raise DeliveryError(f"Not on a task branch (current: {task!r}); nothing to deliver.")
     if git(workspace, "status", "--porcelain").stdout.strip():
-        raise DeliveryError("Uncommitted changes in the worktree; commit them on the task branch first.")
+        # List every untracked file, not the folder that holds them (`R-OG-98`).
+        raise DeliveryError(unclean_tree_refusal(
+            git(workspace, "status", "--porcelain", "--untracked-files=all").stdout))
 
     # Resolve before touching the repository: a resolution failure must change
     # nothing at all, so no fetch and no worktree have happened yet.

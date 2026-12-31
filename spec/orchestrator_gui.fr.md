@@ -2896,12 +2896,12 @@ instruction lue par un modèle ne porte d'exemple. Cette section amende R-OG-81.
   `plan` et `plan-review`, `agents/developer.md`, `agents/team_lead.md`) DOIT porter cet exemple
   littéral, issu d'une constante partagée (`TASKS_BLOCK_EXAMPLE`) :
 
-  ```acp-tasks
-  [
-    {"id": "T1", "depends_on": [], "files": ["src/a.py", "tests/test_a.py"]},
-    {"id": "T2", "depends_on": ["T1"], "files": ["docs/a.md"]}
-  ]
-  ```
+```acp-tasks
+[
+  {"id": "T1", "depends_on": [], "files": ["src/a.py", "tests/test_a.py"]},
+  {"id": "T2", "depends_on": ["T1"], "files": ["docs/a.md"]}
+]
+```
 
   *Check* : un test échoue si l'un de ces endroits n'a pas l'exemple, si l'exemple diffère de ce
   bloc, ou si `parse_tasks` ne le relit pas en deux tâches ; `{"tasks": [...], "x": 1}` est refusé.

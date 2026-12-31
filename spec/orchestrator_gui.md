@@ -2799,12 +2799,12 @@ carries an example. This section amends R-OG-81. New in v2.9.10.
   `plan-review` prompts, `agents/developer.md`, `agents/team_lead.md`) SHALL carry this literal
   example, from one shared constant (`TASKS_BLOCK_EXAMPLE`):
 
-  ```acp-tasks
-  [
-    {"id": "T1", "depends_on": [], "files": ["src/a.py", "tests/test_a.py"]},
-    {"id": "T2", "depends_on": ["T1"], "files": ["docs/a.md"]}
-  ]
-  ```
+```acp-tasks
+[
+  {"id": "T1", "depends_on": [], "files": ["src/a.py", "tests/test_a.py"]},
+  {"id": "T2", "depends_on": ["T1"], "files": ["docs/a.md"]}
+]
+```
 
   *Check:* a test fails if any of those places lacks the example, if the example differs from this
   block, or if `parse_tasks` does not read it back as two tasks; `{"tasks": [...], "x": 1}` is
