@@ -104,8 +104,13 @@ def parse_tasks(plan_text):
         items = json.loads(blocks[0])
     except ValueError as exc:
         raise PlanError(f"the acp-tasks block is not valid JSON ({exc.msg}).") from exc
+    if isinstance(items, dict) and set(items) == {"tasks"}:
+        items = items["tasks"]  # the natural wrapper {"tasks": [...]} is the same list
     if not isinstance(items, list) or not items:
-        raise PlanError("the acp-tasks block must be a non-empty JSON list.")
+        raise PlanError(
+            "the acp-tasks block must be a non-empty JSON list of task objects "
+            '(a bare [ ... ], or {"tasks": [ ... ]} with no other key).'
+        )
     tasks = {}
     for index, item in enumerate(items):
         if not isinstance(item, dict):
