@@ -773,3 +773,61 @@ Review attempt 15 (read-only): declared increments P1-spec/P2-tests/P3-docs veri
   Answer: P1 PASS, P2 PASS (suite Not Tested, plants statically red), P3 PASS, no carrier drift; D1 and D2 CONFIRMED BLOCKING by re-measurement at HEAD 5fefa02.
 - Question: ITSO subagent security review of the diff (role itso, agents/itso.md)
   Answer: REJECT bound to EN cf459fd8…/3037 + FR b7825f38…/3152; blocking S-1/S-2 (= D1/D2) with normative wording R-ITS-670925b03f80-1/-2; secrets scan clean; no new sink; intel consultation complete, no in-scope KEV/CVE/OSV entry.
+
+- **Full-suite gate.** the full suite is red on the integrated branch (shard 1, shard 2, shard 3, shard 5, shard 6, shard 7, shard 8, shard 9, shard 10, shard 11, shard 14, shard 16, shard 17, shard 18, shard 19, shard 20). Phase dev.
+
+## Review attempt 18 (read-only), HEAD d82dd2e
+
+- Delegated reviews: tester subagent (`agents/tester.md`, child
+  `tester_review_3_9_12_at18`) — REJECT: P1-spec PASS (first row v2.9.12
+  identical EN:123/FR:134; section 100 with R-OG-100.1–.8, RFC 2119 keyword +
+  `*Check:*` in both languages; amendments R-OG-64.5–.8, 68.6, 70.5, 77.2 case 5,
+  82.6, 86.4 in both files), P2-tests PASS statically (six modules, 105 static
+  test methods, `test_vibe_delegations.py` new at 351 ln; suite Not Tested:
+  python denied, `.venv` is a Windows venv; plants statically red), P3-docs
+  PASS, no carrier drift; D1/D2 CONFIRMED by re-measurement at HEAD d82dd2e.
+  ITSO subagent (`agents/itso.md`, child `itso_review_3_9_12_at18`) — REJECT
+  bound to the measured blobs EN `cf459fd8…8417`/3037 + FR
+  `b7825f38…5892c`/3152 (2027-01-01 ~07:16Z); blocking S-1 (= D1, normative
+  R-ITS-670925b03f80-1) and S-2 (= D2, normative R-ITS-670925b03f80-2); secrets
+  scan clean (synthetic sentinels only); no `orchestration/` file in the diff,
+  no new sink; R-OG-100.4/.6/.8 verified in both languages and asserted by the
+  plants; KEV/NVD/GitHub-advisory/OSV/PyPA/EPSS consulted 07:17–07:20Z, no KEV
+  entry in the hash-pinned closure; reservations R-1/R-2 (pip 26.2.1
+  CVE-2026-133949 / CVE-2026-136440, out of the named closure, lock bump
+  recommended, non-blocking in dev).
+- D1 — console-owned `orchestration/` implementation E1-E12 still absent at HEAD
+  d82dd2e: 0 hits for `REPORTING_KINDS`/`identify_acp`; `kind == "claude"` still
+  at `__main__.py:594/:601/:743/:755` and `server.py:3822`; `VibeAcp`
+  (`backends.py:1028`) has no `on_message`; no ACP branch in
+  `Tracker.feed`/`from_transcripts`; no 3D `unreported` ring in either renderer;
+  branch diff vs main touches zero files under `orchestration/`.
+- D2 — `orchestration/pins.py` still pins `dd6baab0…`/2945 + `17797ada…`/3051
+  at `5633986…` while the pair at HEAD measures `cf459fd8…`/3037 +
+  `b7825f38…`/3152 → MOVED; spec gate and ITSO verdict void at the current
+  blobs until re-pinned in its own commit and re-issued.
+- Missing mandatory evidence: full suite not green on the reviewed commit
+  (implement recorded it red on shards 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 14,
+  16, 17, 18, 19, 20); no re-execution possible here (python denied).
+- Choice taken (phase dev, rule 10; binding answer on record from attempt 15:
+  fixable defects still fail review): fail the review (ok=false), remaining =
+  [D1, D2]; no operator question posed (no open decision here).
+- Record: `docs/plans/run-670925b03f80-review-18.md`.
+- Commit: see the review-18 record in the working tree; if `git add`/`git
+  commit` are denied by the approval callback in this environment (as in
+  earlier runs), this record stays uncommitted in the working tree; stated in
+  the step outcome per the plan's read-only lesson.
+
+## Questions to the Project Lead: review
+
+- Question: Tester subagent acceptance verification of P1/P2/P3 and D1/D2 (role tester, agents/tester.md)
+  Answer: REJECT — P1 PASS, P2 PASS statically (suite Not Tested, plants statically red), P3 PASS, no carrier drift; D1 and D2 CONFIRMED by re-measurement at HEAD d82dd2e.
+- Question: ITSO subagent security review of the diff (role itso, agents/itso.md)
+  Answer: REJECT bound to EN cf459fd8…/3037 + FR b7825f38…/3152; blocking S-1/S-2 (= D1/D2) with normative wording R-ITS-670925b03f80-1/-2; secrets scan clean; no new sink; intel consultation complete, no in-scope KEV/CVE/OSV entry in the pinned closure.
+
+## Questions to the Project Lead: review
+
+- Question: Tester subagent acceptance verification of P1/P2/P3 and D1/D2 (role tester, agents/tester.md)
+  Answer: REJECT — P1 PASS, P2 PASS statically (suite Not Tested, plants statically red), P3 PASS, no carrier drift; D1 and D2 CONFIRMED by re-measurement at HEAD d82dd2e.
+- Question: ITSO subagent security review of the diff (role itso, agents/itso.md)
+  Answer: REJECT bound to EN cf459fd8…/3037 + FR b7825f38…/3152; blocking S-1/S-2 (= D1/D2) with normative wording R-ITS-670925b03f80-1/-2; secrets scan clean; no new sink; intel consultation complete, no in-scope KEV/CVE/OSV entry in the pinned closure.
