@@ -841,3 +841,58 @@ Review attempt 18 at HEAD d82dd2e: declared increments P1-spec/P2-tests/P3-docs 
 
 - Question: In phase dev, with review-returned defects D1 (E1-E12 absent) and D2 (PINS not re-pinned, pair MOVED) undelivered and the suite red, does validate return ok=false with remaining, or does rule 10 force ok=true?
   Answer: ok=false — the validate instruction (ok=false for unresolved blockers or missing mandatory evidence) and the carve-out 'a defect that implement can fix still fails review' (backends.py:777-788); rule 10 covers open decisions, withheld verdicts and advisories only, not fixable defects. Recorded by team_lead subagent (child team_lead_validate_3_9_12) in docs/tasks/run-670925b03f80-decisions.md and docs/plans/run-670925b03f80-validate.md; binding answer on record, re-verified against the tree this turn.
+
+- **Full-suite gate.** the full suite is red on the integrated branch (shard 1, shard 2, shard 3, shard 5, shard 6, shard 7, shard 8, shard 9, shard 10, shard 11, shard 14, shard 16, shard 17, shard 18, shard 19, shard 20). Phase dev.
+
+Review attempt 19 at HEAD c42d931: declared increments P1-spec/P2-tests/P3-docs pass (P2 statically; suite Not Tested — python denied by the approval callback), but D1 (console-owned orchestration/ E1-E12 absent — no REPORTING_KINDS, no VibeAcp.on_message, kind=="claude" still hard-coded at __main__.py:594/:601/:743/:755 and server.py:3822, no 3D unreported ring) and D2 (spec pair MOVED to cf459fd8…/3037 + b7825f38…/3152 vs pins.py pin dd6baab0…/2945 + 17797ada…/3051 at 5633986, re-pin owed) are CONFIRMED independently by the tester (child tester_review_3_9_12_at19, agents/tester.md) and the ITSO (child itso_review_3_9_12_at19, agents/itso.md, REJECT bound to the measured blobs, blocking B-1=R-ITS-3.9.12-1 and B-2=R-ITS-3.9.12-2, secret/PII/dependency scans clean); ok=false, remaining=[D1, D2] for implement. Record: docs/plans/run-670925b03f80-review-19.md + this appendix.
+
+- **Full-suite gate.** the full suite is red on the integrated branch (shard 1, shard 2, shard 3, shard 5, shard 6, shard 7, shard 8, shard 9, shard 10, shard 11, shard 14, shard 16, shard 17, shard 18, shard 19, shard 20). Phase dev.
+
+Review attempt 20 at HEAD c42d931: declared increments P1-spec/P2-tests/P3-docs pass (P2 statically; suite Not Tested — python denied by the approval callback), but D1 (console-owned orchestration/ E1-E12 absent — 0 REPORTING_KINDS/identify_acp hits under orchestration/, no VibeAcp.on_message, kind=="claude" still hard-coded at __main__.py:594/:601/:743/:755 and server.py:3822, no 3D unreported ring in app.js/app.css) and D2 (spec pair MOVED to cf459fd8…/3037 + b7825f38…/3152 vs pins.py pin dd6baab0…/2945 + 17797ada…/3051 at 5633986, re-pin owed) are CONFIRMED independently by the primary thread, the tester (child tester_review_3_9_12_at20, agents/tester.md) and the ITSO (child itso_review_3_9_12_at20, agents/itso.md, REJECT bound to the measured blobs, blocking D1=R-ITS-670925b03f80-1 and D2=R-ITS-670925b03f80-2; secrets/PII scan clean, no KEV entry, pip 26.2.1 CVE-2026-133949 recorded as a dev reservation); ok=false, remaining=[D1, D2] for implement. Record: docs/plans/run-670925b03f80-review-20.md + this appendix; commit denied by the approval callback, records uncommitted in the working tree.
+
+- **Full-suite gate.** the full suite is red on the integrated branch (shard 1, shard 2, shard 3, shard 5, shard 6, shard 7, shard 8, shard 9, shard 10, shard 11, shard 14, shard 16, shard 17, shard 18, shard 19, shard 20). Phase dev.
+
+- **Full-suite gate.** the full suite is red on the integrated branch (shard 1, shard 2, shard 3, shard 5, shard 6, shard 7, shard 8, shard 9, shard 10, shard 11, shard 14, shard 16, shard 17, shard 18, shard 19, shard 20). Phase dev.
+
+## Review attempt 21 (read-only): declared increments verified; D1/D2 still blocking
+
+- Delegated reviews: tester subagent (`agents/tester.md`, child
+  `tester_review_3_9_12_at21`) — REJECT: P1-spec PASS (v2.9.12 first row
+  identical EN:123/FR:134; §100 R-OG-100.1–.8 with RFC 2119 + `*Check:*` in both
+  languages; amendments present in both), P2-tests PASS as written (six modules,
+  `test_vibe_delegations.py` 351 ln / 14 tests; suite Not Tested — python denied,
+  `.venv` is a Windows venv; plants statically red), P3-docs PASS; D1/D2
+  CONFIRMED blocking by re-measurement. ITSO subagent (`agents/itso.md`, child
+  `itso_review_3_9_12_at21`) — APPROVE-WITH-RESERVATIONS bound to the measured
+  blobs EN `cf459fd8…8417`/3037 + FR `b7825f38…5892c`/3152 (2027-01-01 ~07:42Z),
+  void at any new blob: secrets/PII scan clean (synthetic sentinels only),
+  R-OG-100.4/.6/.8 respected by spec and plants, no new sink, no KEV entry in
+  the hash-pinned closure; reservations R-1 (E1–E12 absent, no adverse security
+  impact), R-2 (pip 26.2.1 CVE-2026-133949 non-KEV, lock bump ≥26.2.2 recommended,
+  R-ITSO-DEP-1), R-3 (pair MOVED, re-pin + verdict re-issue owed), R-4 (suite not
+  executed, 3D Not Tested). Nothing security-blocking stands.
+- D1 CONFIRMED by the primary thread as well: no `REPORTING_KINDS`/`identify_acp`
+  under `orchestration/`; `kind == "claude"` still at
+  `__main__.py:594/:601/:743/:755/:1510`, `backends.py:970`, `server.py:3825`;
+  `VibeAcp` (`backends.py:1028`) has no `on_message`; no ACP branch in
+  `Tracker.feed`/`from_transcripts`; no 3D `unreported` dashed ring in `app.js`
+  (`BILL_FS` uShape 0–2 + else only) or `app.css` — all vibe plants red by
+  construction.
+- D2 CONFIRMED: on-disk pair `cf459fd8…`/3037 + `b7825f38…`/3152 vs `pins.py`
+  pin `dd6baab0…`/2945 + `17797ada…`/3051 at `5633986…` → MOVED, no re-pin after
+  the P1-spec write.
+- Choice taken (phase dev, rule 10; binding answer on record: fixable defects
+  still fail review): fail the review (ok=false), remaining = [D1, D2]; no
+  operator question posed (no open decision here).
+- Record: `docs/plans/run-670925b03f80-review-21.md` + this appendix. The git
+  commit was denied by the approval callback, so both stay uncommitted in the
+  working tree, as in earlier attempts.
+
+- **Full-suite gate.** the full suite is red on the integrated branch (shard 1, shard 2, shard 3, shard 5, shard 6, shard 7, shard 8, shard 9, shard 10, shard 11, shard 14, shard 16, shard 17, shard 18, shard 19, shard 20). Phase dev.
+
+## Questions to the Project Lead: review
+
+- Question: Tester subagent acceptance verification of P1/P2/P3 and D1/D2 (role tester, agents/tester.md, child tester_review_3_9_12_at21)
+  Answer: REJECT — P1 PASS, P2 PASS as written (suite Not Tested, plants statically red), P3 PASS; D1 and D2 CONFIRMED blocking by re-measurement.
+- Question: ITSO subagent security review of the diff (role itso, agents/itso.md, child itso_review_3_9_12_at21)
+  Answer: APPROVE-WITH-RESERVATIONS bound to EN cf459fd8…/3037 + FR b7825f38…/3152, void at any new blob; nothing security-blocking (secrets/PII clean, no new sink, no KEV); reservations R-1..R-4 incl. pip 26.2.1 CVE-2026-133949 non-KEV (R-ITSO-DEP-1) and pair-MOVED re-issue owed.
