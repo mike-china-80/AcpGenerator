@@ -501,3 +501,8 @@ Review attempt 9 (read-only, HEAD d5d9ffd): P1-spec/P2-tests/P3-docs present and
 
 Accepted in dev with reservations after 2 returns:
 Review attempt 12 read-only: P1-spec/P2-tests/P3-docs increments verified present and well-formed and all plants confirmed to redden statically, but blocking defects persist — D1 console-owned orchestration/ implementation E1-E12 absent (kind=="claude" still hard-coded, no REPORTING_KINDS/VibeAcp.on_message/3D unreported ring), D2 spec pair MOVED (cf459fd8…/3037, b7825f38…/3152) without PINS re-pin, D3 docs claim a re-pin commit the tree does not carry. Tester REJECT (F1=D2+D3), ITSO REJECT bound to current blobs (secrets/PII clean, no KEV, pytest/ruamel CVEs not applicable at locked versions). Full suite Not Tested (python denied); 3D Not Tested. ok=false returns D1-D3 to implement; phase dev, no operator question.
+
+## Questions to the Project Lead: validate
+
+- Question: With D1-D3 unresolved and the suite unexecuted in phase dev, should validate return ok=true with remaining non-empty, or ok=false?
+  Answer: ok=false (team_lead, recorded in docs/tasks/run-670925b03f80-decisions.md, validate attempts 1 and 2): the validate contract returns ok=false for unresolved blockers or missing mandatory evidence; R-A-55 makes a non-empty remaining reopen implement; R-A-56 dev forced-continuation never applies to a result listing remaining increments. remaining = [console-owned orchestration/ implementation E1-E12, PINS re-pin + spec-gate/ITSO re-issue at the new blobs].
