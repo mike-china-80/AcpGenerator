@@ -644,3 +644,42 @@ Review attempt 12 read-only: P1-spec/P2-tests/P3-docs increments verified presen
 
 Accepted in dev with reservations after 2 returns:
 Review attempt 15 (read-only): declared increments P1-spec/P2-tests/P3-docs verified present and well-formed (tester APPROVE-WITH-RESERVATIONS; ITSO APPROVE-WITH-RESERVATIONS bound to blobs cf459fd8/3037 + b7825f38/3152, void at new blobs). Blocking fixable defects returned to implement: D1 console-owned orchestration/ E1-E12 absent (kind=="claude" still hard-coded, no REPORTING_KINDS/VibeAcp.on_message/3D unreported ring; all vibe plants red by construction), D2 PINS not re-pinned after the spec write (pair MOVED). D3 clean. Missing evidence: suite not executed (python denied), 3D Not Tested, git denied; records in docs/plans/run-670925b03f80-review-15.md + decisions appendix, commit denied so left uncommitted. Phase dev: no operator question.
+
+## Validate step record (phase dev, rule 10: nothing blocks; record only)
+
+- Validate attempt 1, read-only, recorded in
+  `docs/plans/run-670925b03f80-validate.md`. Every approved acceptance criterion of
+  `docs/plans/run-670925b03f80-plan.md` was re-validated against on-disk evidence.
+- Delivered with concrete evidence: P1-spec content (first row `v2.9.12 | 2027-01-01`
+  identical at EN:123 / FR:134; §100 R-OG-100.1–.8 with RFC 2119 + `*Check:*` in both
+  files), P2-tests statically (six modules, `test_vibe_delegations.py` 351 ln / 14 tests,
+  single deliberate expectation change at `test_delegations.py:417-418`), P3-docs
+  (`docs/tasks/v2.9.12.md` 106 ln with pin table matching measurements,
+  `docs/releases/v2.9.12.md` 38 ln, `CHANGELOG.md:14`).
+- Not delivered (unresolved blockers, returned to implement): D1 — console-owned
+  `orchestration/` implementation E1-E12 still absent (0 hits for
+  `REPORTING_KINDS`/`identify_acp`; `kind == "claude"` still at `__main__.py:594/:601/:743/:755`
+  and `server.py:3822`; `VibeAcp` `backends.py:1028` has no `on_message`; 0 `unreported`
+  in `app.js`/`app.css`, no 3D dashed ring); D2 — `orchestration/pins.py` still pins
+  `dd6baab0…`/2945 + `17797ada…`/3051 at `5633986…` while the pair measures
+  `cf459fd8…`/3037 + `b7825f38…`/3152 (MOVED; spec gate and ITSO verdict void at the
+  current blobs until re-pinned and re-issued).
+- Missing mandatory evidence: full suite not green on the reviewed commit — implement
+  recorded the full suite red on the integrated branch (shards 1, 2, 3, 5, 6, 7, 8, 9,
+  10, 11, 14, 16, 17, 18, 19, 20); `python3` and `git` denied by the approval callback in
+  this environment, so no re-execution was possible here.
+- Consulted: team_lead subagent (`agents/team_lead.md`, child
+  `team_lead_validate_3_9_12`) — in dev, with D1/D2 undelivered, validate returns
+  ok=false with `remaining` naming D1 and D2: rule 10 covers open decisions, withheld
+  verdicts and advisories, not fixable defects ("a defect that implement can fix still
+  fails review"); `with_remaining` keeps the attempt failed until the list is empty.
+- Choice taken (prudent reversible option): fail the validate (ok=false), remaining =
+  [D1 console-owned orchestration/ implementation E1-E12, D2 re-pin
+  orchestration/pins.py to the current spec-pair blobs]; no operator question posed
+  (phase dev, no open decision here). The git commit of this record was denied by the
+  approval callback, so it stays uncommitted in the working tree, as in earlier steps.
+
+## Questions to the Project Lead: validate
+
+- Question: In phase dev, with review-returned defects D1 (E1-E12 absent) and D2 (PINS not re-pinned, pair MOVED) undelivered by implement and the suite red, does validate return ok=false with remaining, or does rule 10 force ok=true?
+  Answer: ok=false with remaining=[D1, D2]: rule 10 covers open decisions, withheld verdicts and advisories, not fixable defects ('a defect that implement can fix still fails review'); with_remaining keeps the attempt failed until remaining is empty (team_lead subagent, agents/team_lead.md).
