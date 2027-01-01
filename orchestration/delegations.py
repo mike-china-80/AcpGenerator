@@ -8,7 +8,9 @@ recorded as ``helper`` with its type in the additive ``subagent_type`` column (`
 with no recorded type reads ``helper, type not recorded`` (`R-OG-82.2`).
 
 Only Claude's stream-json reports delegations as tool calls (`Task` or `Agent`, measured on the
-captured transcripts of 2026-12-14); another agent kind reports none, and the map says so.
+captured transcripts of 2026-12-14), and vibe reports them as ACP `task` tool calls
+(`R-OG-64.6`, measured on ACP-shaped transcripts); a kind outside :data:`REPORTING_KINDS`
+reports none, and the map says so.
 
 The table is additive and created by the first record, so a store of an earlier release opens as it
 was; a run that predates it is filled from its transcripts, marked ``transcript``.
@@ -45,6 +47,17 @@ WORD = re.compile(r"[a-z][a-z0-9_]*")
 SUBAGENT_TYPE_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 #: Records read per transcript file when a run is filled from its transcripts.
 TRANSCRIPT_RECORD_LIMIT = 200000
+#: The agent kinds whose delegations the console records and reports (`R-OG-100.1`). Declared
+#: once, here; every site that decides whether a run's agent reports delegations reads this one
+#: set: the tracker wiring (`R-OG-64.7`), the `reported` flag (`R-OG-70.5`), the sentence
+#: cascade, case 5 of `R-OG-77.2` and the run analysis (`R-OG-68.6`).
+REPORTING_KINDS = ("claude", "vibe")
+#: The ACP `kind` of a `task` tool call, one of the two shapes of a delegation (`R-OG-64.6`).
+TASK_TOOL = "task"
+#: The other shape, and the one vibe really sends: the `_meta` of an `agents.spawn` call, whose
+#: `kind` is `think` and whose `rawInput.agent` is `generic`; its title names the subagent.
+SPAWN_TOOL = "agents.spawn"
+SPAWN_TITLE = "Starting "
 
 
 def _clean_type(kind):
@@ -180,6 +193,62 @@ def identify(arguments, roles):
     return HELPER, kind
 
 
+def identify_acp(raw_input, roles):
+    """The ``(target, subagent_type)`` an ACP `task` tool call went to (`R-OG-64.6`, `R-OG-100.4`).
+
+    The call's `rawInput` is projected onto :func:`identify`: its `agent` names the subagent. A
+    name that is a role id resolves to that role; any other agent is a helper and keeps no
+    type (`R-OG-100.7`): ``(HELPER, None)``, read ``helper, type not recorded`` (`R-OG-82.2`).
+    No prompt, `rawInput` or result text is read or kept.
+    """
+
+    if not isinstance(raw_input, dict):
+        return HELPER, None
+    target, _subagent_type = identify({"subagent_type": raw_input.get("agent")}, roles)
+    if target in set(roles):
+        return target, None
+    return HELPER, None
+
+
+def _is_delegation(call):
+    """Whether one ACP tool call starts a subagent (`R-OG-64.6`)."""
+
+    meta = call.get("_meta")
+    meta = meta if isinstance(meta, dict) else {}
+    return (call.get("kind") == TASK_TOOL or meta.get("tool_name") == SPAWN_TOOL
+            or meta.get("effect_kind") == "subagent")
+
+
+def identify_spawn(title, raw_input, roles):
+    """The ``(target, subagent_type)`` of a vibe `agents.spawn` call (`R-OG-64.6`).
+
+    Vibe names the subagent in the call's title (`Starting review-team-lead`): the longest role
+    id made of whole `_`-separated words of that name wins, `-` read as `_`. Otherwise the first
+    `agents/<id>.md` the task names; otherwise a helper. Nothing of the title or task is kept.
+    """
+
+    if isinstance(title, str) and title.startswith(SPAWN_TITLE):
+        name = "_" + title[len(SPAWN_TITLE):].strip().lower().replace("-", "_") + "_"
+        named = [role for role in roles if f"_{role}_" in name]
+        if named:
+            return max(named, key=lambda role: (len(role), role)), None
+    task = raw_input.get("task") if isinstance(raw_input, dict) else None
+    if isinstance(task, str):
+        for found in ROLE_FILE.findall(task):
+            if found in roles:
+                return found, None
+    return HELPER, None
+
+
+def _identify_call(call, raw_input, roles):
+    """The target of one delegating ACP call, by whichever of the two shapes it has."""
+
+    meta = call.get("_meta")
+    if isinstance(meta, dict) and meta.get("tool_name") == SPAWN_TOOL:
+        return identify_spawn(call.get("title"), raw_input, roles)
+    return identify_acp(raw_input, roles)
+
+
 def _now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -201,9 +270,12 @@ class Tracker:
         self.open = {}
         self.targets = {}
         self.last_ended = None
+        self.permissions = {}
 
     def feed(self, message, when=None):
         if not isinstance(message, dict):
+            return
+        if self._feed_acp(message, when):
             return
         inner = message.get("message")
         if not isinstance(inner, dict):
@@ -232,6 +304,85 @@ class Tracker:
                     self.last_ended = when or _now()
                     self.emit(delegator, target, started,
                               "failed" if block.get("is_error") else "answered", subagent_type)
+
+    def _feed_acp(self, message, when=None):
+        """The ACP branch of :meth:`feed` (`R-OG-64.6`): vibe's `session/update` records and
+        `session/request_permission` requests with their answers. Returns ``True`` when the
+        message was an ACP record, so :meth:`feed` does not read it as stream-json.
+
+        A `tool_call` of the `task` tool opens the call keyed on its `toolCallId`; a
+        `tool_call_update` ends it (`completed` maps to answered, `failed` to failed). A
+        `session/request_permission` carrying the same `toolCallId` is a fallback start, and its
+        answer - a `cancelled` outcome, or a `selected` reject option - ends the call as failed.
+        No prompt, `rawInput` or result text is kept: only the role is resolved, through
+        :func:`identify_acp` (`R-OG-100.4`).
+        """
+
+        method = message.get("method")
+        if method == "session/update":
+            params = message.get("params")
+            update = params.get("update") if isinstance(params, dict) else None
+            if not isinstance(update, dict):
+                return True
+            call_id = update.get("toolCallId")
+            if update.get("sessionUpdate") == "tool_call":
+                if _is_delegation(update) and call_id is not None:
+                    ident = str(call_id)
+                    if ident not in self.open:
+                        target, subagent_type = _identify_call(
+                            update, update.get("rawInput"), self.roles)
+                        self.open[ident] = (self.delegator, target, when or _now(), subagent_type)
+                        self.targets[ident] = target
+                return True
+            if update.get("sessionUpdate") == "tool_call_update" and call_id is not None:
+                ident = str(call_id)
+                outcome = {"completed": "answered", "failed": "failed"}.get(update.get("status"))
+                found = self.open.get(ident)
+                if found is not None and outcome is not None:
+                    delegator, target, started, subagent_type = self.open.pop(ident)
+                    self.last_ended = when or _now()
+                    self.emit(delegator, target, started, outcome, subagent_type)
+                return True
+            return True
+        if method == "session/request_permission":
+            params = message.get("params")
+            params = params if isinstance(params, dict) else {}
+            call = params.get("toolCall") if isinstance(params.get("toolCall"), dict) else {}
+            call_id = params.get("toolCallId", call.get("toolCallId"))
+            if (_is_delegation(call) or params.get("kind") == TASK_TOOL) and call_id is not None:
+                ident = str(call_id)
+                if ident not in self.open:
+                    target, subagent_type = _identify_call(
+                        call, call.get("rawInput", params.get("rawInput")), self.roles)
+                    self.open[ident] = (self.delegator, target, when or _now(), subagent_type)
+                    self.targets[ident] = target
+            options = {}
+            for option in params.get("options") or []:
+                if isinstance(option, dict) and option.get("optionId") is not None:
+                    options[str(option["optionId"])] = option.get("kind")
+            if message.get("id") is not None:
+                self.permissions[str(message["id"])] = (
+                    None if call_id is None else str(call_id), options)
+            return True
+        result = message.get("result")
+        if (isinstance(result, dict) and isinstance(result.get("outcome"), dict)
+                and message.get("id") is not None):
+            # The client's answer to a `session/request_permission` (`dir` `out` in a transcript).
+            pending = self.permissions.pop(str(message["id"]), None)
+            if pending is not None:
+                call_id, options = pending
+                decision = result["outcome"]
+                refused = decision.get("outcome") == "cancelled" or (
+                    decision.get("outcome") == "selected"
+                    and options.get(str(decision.get("optionId"))) == "reject")
+                if refused and call_id is not None:
+                    found = self.open.pop(call_id, None)
+                    if found is not None:
+                        delegator, target, started, subagent_type = found
+                        self.last_ended = when or _now()
+                        self.emit(delegator, target, started, "failed", subagent_type)
+            return True
+        return False
 
     def finish(self):
         for delegator, target, started, subagent_type in self.open.values():
@@ -265,6 +416,12 @@ def from_transcripts(directory, run_id, roles, read, listing):
     A run recorded before this release reads ``helper, type not recorded`` (`R-OG-82.2`,
     decision D-6): the transcript path never captures the subagent type, only the role
     attribution (`R-OG-82.3`) survives reconstruction.
+
+    ACP-shaped lines are read too (`R-OG-64.8`): a vibe run's `dir` `in` `session/update` tool
+    calls and `session/request_permission` requests, plus the `dir` `out` permission results,
+    yield the same records as the live path, keyed on the ACP `toolCallId` so a call and its
+    update are one record (`R-OG-100.8`); unparseable lines are skipped, never stored
+    (`R-OG-100.6`).
     """
 
     out, found = [], False
@@ -286,7 +443,12 @@ def from_transcripts(directory, run_id, roles, read, listing):
 
         tracker = Tracker(roles, emit)
         for entry in records[:TRANSCRIPT_RECORD_LIMIT]:
-            if isinstance(entry, dict) and entry.get("dir") == "in":
+            if isinstance(entry, dict):
+                # `R-OG-64.8`: `dir` `in` records plus the `dir` `out` permission results;
+                # anything else is ignored by the two branches of `feed` (`R-OG-100.6`).
                 tracker.feed(entry, when=entry.get("ts"))
         tracker.finish()
+    # `R-OG-100.8`: the recovered rows read in the order the calls started, whatever the
+    # order their ends arrived in (a refused permission can end a later-started call first).
+    out.sort(key=lambda row: row.get("started") or "")
     return out, found

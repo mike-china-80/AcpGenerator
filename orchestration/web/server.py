@@ -3519,7 +3519,9 @@ def explain_omissions(store, root, workspace, run_id, flow, records):
                 and _before(attempt["started"], first_recorded)):
             return "Nothing was recorded for this attempt.", evidence
         agent = attempt.get("agent") or run["kind"]
-        if agent in AGENT_KINDS and agent != "claude":
+        # `R-OG-77.2` case 5, amended by `R-OG-100`: only a kind outside the one declared
+        # `REPORTING_KINDS` set (`R-OG-100.1`) gets the "does not report delegations" reading.
+        if agent in AGENT_KINDS and agent not in delegations.REPORTING_KINDS:
             return f"The agent {agent} does not report delegations.", evidence
         if step["status"] == "passed" and not asked:
             if evidence["href"]:
@@ -3806,7 +3808,9 @@ def run_overlay(store, root, run_id, roles):
         sentence = SENTENCE_TRANSCRIPT.format(n=count, s=plural, were="was" if count == 1 else "were")
     elif not present:
         sentence = SENTENCE_NO_SOURCE
-    elif kind != "claude":
+    elif kind not in delegations.REPORTING_KINDS:
+        # `R-OG-100.1`: the cascade reads the one declared set; only a kind outside it
+        # gets the "does not report delegations" sentence.
         sentence = SENTENCE_NO_REPORT_KIND.format(kind=kind)
     else:
         sentence = SENTENCE_NONE_REPORTED
@@ -3818,8 +3822,12 @@ def run_overlay(store, root, run_id, roles):
         label = views_json.choice_text(step["agent"], step["model"]) if step["name"] != "approval" else None
         if label and label != views_json.NOT_RECORDED:
             models[step["name"]] = label
+    # `R-OG-70.5` / `R-OG-100.1`: the one flag site reads the one declared set. A kind outside
+    # `REPORTING_KINDS` never reports; a reporting kind reports exactly what was recovered, so
+    # with no record recovered at all (`R-OG-64.5` amended) the link stays `unreported`.
+    reporting = kind in delegations.REPORTING_KINDS
     return {"id": run_id, "records": found, "source": source, "sentence": sentence,
-            "reported": bool(count) or (present and kind == "claude"),
+            "reported": bool(count) or (reporting and present and count > 0),
             "outcomes": outcomes, "state": None, "models": models}
 
 
@@ -4045,6 +4053,10 @@ def map_3d(flow, classes=None, models=None, reasons=None, omissions=None):
             mark = '<circle class="ring3" r="7"/>'
         elif overlay == "undeclared":
             mark = '<rect class="box3" width="12" height="12"/>'
+        elif overlay == "unreported":
+            # `R-UI-3.9.12-1`: the SVG fallback draws the unreported link as a dashed ring,
+            # distinct from the solid used ring, never faded.
+            mark = '<circle class="unreported3" r="6" fill="none" stroke="currentColor" stroke-dasharray="2 3"/>'
         draw = KIND_DRAW[row["kind"]]
         dash = f' stroke-dasharray="{draw["dash"]}"' if draw["dash"] else ""
         parts.append(

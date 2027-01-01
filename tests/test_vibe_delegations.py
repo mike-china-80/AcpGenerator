@@ -41,6 +41,41 @@ def acp_tool_call(tool_call_id, raw_input=None, kind="task", status="pending"):
                 "status": status, "rawInput": raw_input or {}}}}
 
 
+def acp_spawn(tool_call_id, name, task="Report as instructed."):
+    """The call vibe really sends for a delegation: `agents.spawn`, `think`, a generic agent."""
+
+    message = acp_tool_call(tool_call_id, {"task": task, "agent": "generic"}, kind="think")
+    message["params"]["update"].update(
+        title=f"Starting {name}",
+        _meta={"tool_name": "agents.spawn", "effect_kind": "subagent", "agent": "generic"})
+    return message
+
+
+class VibeSpawnTests(unittest.TestCase):
+    def targets(self, *messages):
+        seen = []
+        tracker = delegations.Tracker(ROLES, lambda *record: seen.append((record[1], record[3])))
+        for message in messages:
+            tracker.feed(message)
+        tracker.finish()
+        return seen
+
+    def test_the_spawn_title_names_the_role(self):
+        for name, role in (("tester", "tester"), ("review-team-lead", "team_lead"),
+                           ("ux_analyst_w1", "ux_analyst"), ("spec-specialist", "spec_specialist")):
+            with self.subTest(name=name):
+                self.assertEqual(
+                    [(role, "answered")],
+                    self.targets(acp_spawn("a", name), acp_tool_update("a", "completed")))
+
+    def test_the_task_names_the_role_when_the_title_does_not(self):
+        call = acp_spawn("a", "carriers", task="Read agents/itso.md first. " + SECRET)
+        self.assertEqual([("itso", "never answered")], self.targets(call))
+
+    def test_an_unnamed_spawn_is_a_helper(self):
+        self.assertEqual([("helper", "never answered")], self.targets(acp_spawn("a", "spec_gate")))
+
+
 def acp_tool_update(tool_call_id, status):
     """One ACP `tool_call_update`: `completed` maps to answered, `failed` to failed."""
 

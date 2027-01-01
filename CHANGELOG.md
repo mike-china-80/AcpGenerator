@@ -13,6 +13,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed (v2.9.12)
 
+- Vibe delegations are `agents.spawn` calls, not `task` calls: the role is read from the call's
+  title or task, so the map names who was consulted (`R-OG-64.6`).
 - A vibe run's delegations are recorded live from its ACP `tool_call`/`tool_call_update`
   notifications of the task tool and backfilled from its ACP-shaped transcripts, so the run
   map, list and analysis say who was really consulted instead of `declared, not reported for
