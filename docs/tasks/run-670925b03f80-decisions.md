@@ -831,3 +831,8 @@ Review attempt 15 (read-only): declared increments P1-spec/P2-tests/P3-docs veri
   Answer: REJECT — P1 PASS, P2 PASS statically (suite Not Tested, plants statically red), P3 PASS, no carrier drift; D1 and D2 CONFIRMED by re-measurement at HEAD d82dd2e.
 - Question: ITSO subagent security review of the diff (role itso, agents/itso.md)
   Answer: REJECT bound to EN cf459fd8…/3037 + FR b7825f38…/3152; blocking S-1/S-2 (= D1/D2) with normative wording R-ITS-670925b03f80-1/-2; secrets scan clean; no new sink; intel consultation complete, no in-scope KEV/CVE/OSV entry in the pinned closure.
+
+## Reservation accepted by the console: review
+
+Accepted in dev with reservations after 2 returns:
+Review attempt 18 at HEAD d82dd2e: declared increments P1-spec/P2-tests/P3-docs pass (statically; suite Not Tested), but D1 (console-owned orchestration/ E1-E12 absent — no REPORTING_KINDS, no VibeAcp.on_message, kind=="claude" still hard-coded, no 3D unreported ring) and D2 (spec pair MOVED to cf459fd8…/3037 + b7825f38…/3152 vs pins.py pin dd6baab0…/2945 + 17797ada…/3051 at 5633986, re-pin owed) are CONFIRMED by both the tester and the ITSO; ok=false, remaining=[D1, D2] for implement. Records: docs/plans/run-670925b03f80-review-18.md + decisions-file appendix; commit denied by the approval callback, records uncommitted in the working tree.
