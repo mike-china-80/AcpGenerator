@@ -120,6 +120,7 @@ window picks an agent and a model per step (R-OG-20).
 
 | Version | Date | Change |
 | --- | --- | --- |
+| `v2.9.11` | 2027-01-01 | Fixes found by using v2.9.10: Vibe usage is read with the signed-in plan (R-OG-96.4), a missing `VERSION` file is created (R-OG-24.5), a hyphenated heading is not an increment (R-OG-81.2), read-only steps may read the role profiles (R-OG-24.4), and the decisions file never blocks a delivery (R-OG-98.1). |
 | `v2.9.10` | 2026-12-31 | The request of release v2.9.10: the `acp-tasks` block is described once with a literal example, the plan-review gate runs the parser and a step stops after 3 identical failures (R-OG-95, amends R-OG-81), usage comes from one function with a value or a closed reason everywhere (R-OG-96, amends R-OG-89), a delivery done by hand is recorded (R-OG-97, amends R-OG-85), a read-only step never blocks the delivery (R-OG-98, amends R-OG-83), and an uncertain step may change its model with acknowledgement (R-OG-99, amends R-OG-91.2). |
 | `v2.9.9` | 2026-12-31 | The request of release v2.9.9: Vibe's usage is read from its own CLI's `/usage` in the measured non-interactive form first, with the app server's `account/read` as the in-source fallback, and the no-reading sentence no longer blames the CLI when it carries `/usage` (amends R-OG-52.3, R-OG-89.1), the polled pages carry an attention banner when a run's open-question count rises from zero (R-OG-92), and a per-event Alerts card sets screen and sound for each of four events (R-OG-93); the WaveMascot-fork mascot personas and remote Telegram-style actions are deliberately not ported (R-OG-94). |
 | `v2.9.8` | 2026-12-28 | The request of release v2.9.8: the delivery git child gets the Windows variables git needs and a run whose delivery failed reads `completed, delivery failed` (R-OG-85), Play replays the whole run in the 3D view (R-OG-86), a step page paginates its transcripts on the server (R-OG-87), the console is proven on another git project (R-OG-88), usage is never shown empty (R-OG-89), a plan never gives a task a file the console does not merge (R-OG-90), and the agent and model of a step that has not run can be changed by an audited command (R-OG-91). Amends R-OG-20.3, 29.2, 52, 57, 63.4, 69, 81 and 83. |
@@ -2905,7 +2906,9 @@ read-only with git denied. This section amends R-OG-83. New in v2.9.10.
   file on the task branch, by an explicit path (the run id validated as hexadecimal; no
   `git add -A`), so that the tree is clean and the delivery does not fail for it. *Check:* a stub
   review step that writes its report and cannot commit leaves a clean tree and a delivery that
-  succeeds; only the report files are committed.
+  succeeds; only the report files are committed. Before a delivery the console SHALL likewise
+  commit the run's `docs/tasks/run-<id>-decisions.md`, and a target project's failed delivery
+  SHALL print `start <run>` as the retry. *Check:* a modified decisions file is committed alone.
 - R-OG-98.2 When the tree is still unclean at delivery, the refusal SHALL list the files, name the
   step that wrote each and give the one command that commits them. *Check:* a seeded unclean tree
   prints the files, the steps and the command.

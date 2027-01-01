@@ -13,6 +13,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed (v2.9.10, review of run 804a21a90a58)
 
+- The console commits the run's decisions file before delivering, which no longer refuses it as
+  uncommitted; another project's failed delivery prints a retry that works there (`R-OG-98.1`).
 - On another project, Vibe's plan and review steps can read the console's role profiles; every
   other permission request is still refused (`R-OG-24.4`).
 - A plan heading such as `Required-role gaps` is no longer read as an undeclared increment, which

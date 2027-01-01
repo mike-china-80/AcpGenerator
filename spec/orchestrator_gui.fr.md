@@ -131,6 +131,7 @@ choisit un agent et un modèle par étape (R-OG-20).
 
 | Version | Date | Changement |
 | --- | --- | --- |
+| `v2.9.11` | 2027-01-01 | Correctifs trouvés à l'usage de v2.9.10 : l'usage de Vibe est lu avec le plan connecté (R-OG-96.4), un fichier `VERSION` absent est créé (R-OG-24.5), un titre à trait d'union n'est pas un increment (R-OG-81.2), les étapes en lecture seule peuvent lire les profils de rôle (R-OG-24.4), et le fichier de décisions ne bloque jamais une livraison (R-OG-98.1). |
 | `v2.9.10` | 2026-12-31 | La demande de la version v2.9.10 : le bloc `acp-tasks` est décrit une fois avec un exemple littéral, la porte du plan-review lance l'analyseur et une étape s'arrête après 3 échecs identiques (R-OG-95, amende R-OG-81), l'usage vient d'une seule fonction avec une valeur ou une raison fermée partout (R-OG-96, amende R-OG-89), une livraison faite à la main est enregistrée (R-OG-97, amende R-OG-85), une étape en lecture seule ne bloque jamais la livraison (R-OG-98, amende R-OG-83), et une étape incertaine peut changer de modèle avec accusé (R-OG-99, amende R-OG-91.2). |
 | `v2.9.9` | 2026-12-31 | La demande de la version v2.9.9 : l'utilisation de Vibe est lue depuis le `/usage` de son propre CLI dans la forme non interactive mesurée d'abord, avec le `account/read` du serveur d'application comme repli dans la source, et la phrase de l'absence de lecture ne blame plus le CLI quand il porte `/usage` (amende R-OG-52.3, R-OG-89.1), les pages sondées portent une bannière d'attention quand le nombre de questions ouvertes d'un run passe de zéro (R-OG-92), et une carte Alertes par événement règle écran et son pour chacun des quatre événements (R-OG-93) ; les personas de mascotte et les actions distantes façon Telegram des forks WaveMascot ne sont délibérément pas portés (R-OG-94). |
 | `v2.9.8` | 2026-12-28 | La demande de la version v2.9.8 : le processus git de la livraison reçoit les variables Windows dont git a besoin et un run dont la livraison a échoué se lit `completed, delivery failed` (R-OG-85), Lecture rejoue tout le run dans la vue 3D (R-OG-86), la page d'une étape pagine ses transcriptions côté serveur (R-OG-87), la console est prouvée sur un autre projet git (R-OG-88), l'utilisation n'est jamais affichée vide (R-OG-89), un plan ne donne jamais à une tâche un fichier que la console ne fusionne pas (R-OG-90), et l'agent et le modèle d'une étape qui n'a pas tourné se changent par une commande auditée (R-OG-91). Amende R-OG-20.3, 29.2, 52, 57, 63.4, 69, 81 et 83. |
@@ -3009,7 +3010,9 @@ Source : demande de la version v2.9.10, point 4 (leçon R-OG-L11). La livraison 
   validé en hexadécimal ; pas de `git add -A`), pour que l'arbre soit propre et que la livraison
   n'échoue pas pour lui. *Check* : une étape de revue factice qui écrit son rapport sans pouvoir
   commiter laisse un arbre propre et une livraison qui réussit ; seuls les fichiers de rapport sont
-  commités.
+  commités. Avant une livraison, la console DOIT de même commiter le
+  `docs/tasks/run-<id>-decisions.md` du run, et une livraison échouée d'un projet cible DOIT
+  afficher `start <run>` comme reprise. *Check* : un fichier de décisions modifié est commité seul.
 - R-OG-98.2 Quand l'arbre est encore sale à la livraison, le refus DOIT lister les fichiers, nommer
   l'étape qui a écrit chacun et donner l'unique commande qui les commite. *Check* : un arbre sale
   semé affiche les fichiers, les étapes et la commande.
