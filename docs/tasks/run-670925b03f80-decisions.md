@@ -158,3 +158,69 @@ Review attempt 3 (HEAD 5bb9628): REJECT. Blocking defects D1-D3 persist unchange
 
 - Question: With D1-D3 unresolved and the suite unexecuted in phase dev, should validate return ok=true with remaining non-empty, or ok=false?
   Answer: No to ok=true (team_lead): the validate contract returns ok=false for unresolved blockers or missing mandatory evidence; per R-A-55 a non-empty remaining list forces failed status and reopens implement, and per R-A-56 dev acceptance-with-reservations never closes a result listing remaining increments. Return ok=false with remaining = [console-owned orchestration/ implementation E1-E12, PINS re-pin + spec-gate/ITSO re-issue at the new blobs].
+
+- **Full-suite gate.** the full suite is red on the integrated branch (shard 1, shard 2, shard 3, shard 5, shard 6, shard 7, shard 8, shard 9, shard 10, shard 11, shard 14, shard 16, shard 17, shard 18, shard 19, shard 20). Phase dev.
+
+## Review step record, attempt 4 (phase dev, rule 10: nothing blocks; record only)
+
+- Review attempt 4, read-only, HEAD `f8687a7`, recorded in
+  `docs/plans/run-670925b03f80-review-4.md`. Tester subagent (`tester`,
+  `agents/tester.md`, child `tester_review_3_9_12_at4`) returned TESTER-VERDICT
+  REJECT; ITSO subagent (`itso`, `agents/itso.md`, child `itso_review_3_9_12_at4`)
+  returned APPROVE-WITH-RESERVATIONS void at the new blobs (clean secrets/PII/
+  dependency scan, no KEV match).
+
+## Review step record, attempt 5 (phase dev, rule 10: nothing blocks; record only)
+
+- Review attempt 5, read-only, HEAD `f8687a7`, recorded in
+  `docs/plans/run-670925b03f80-review-5.md`. Tester subagent (`tester`,
+  `agents/tester.md`, child `tester_review_3_9_12_at5`) returned TESTER-VERDICT
+  REJECT; ITSO subagent (`itso`, `agents/itso.md`, child `itso_review_3_9_12_at5`)
+  returned APPROVE-WITH-RESERVATIONS void at the new blobs (clean secrets/PII/
+  dependency scan, no KEV match at 2027-01-01T05:31Z).
+- The working tree is unchanged in substance since attempt 3: blocking defects D1
+  (console-owned `orchestration/` implementation E1-E12 still absent, so all vibe
+  plants are red by construction), D2 (`PINS` still not re-pinned after the P1-spec
+  write; pair `MOVED`: `cf459fd8…`/3037, `b7825f38…`/3152 vs pin `5633986…`), D3
+  (`docs/tasks/v2.9.12.md:63-65` still claims a re-pin commit that is not in the
+  tree) all persist.
+- Choice taken (prudent reversible option): fail the review and return D1-D3 to
+  implement; no operator question posed (phase dev, no open decision here).
+- Missing evidence recorded: full suite not executed in the review environment
+  (`python` denied by the approval callback); spec-gate re-run and ITSO verdict
+  re-issue at the new blobs owed before the next landing; 3D rendering Not Tested.
+- This record is committed on the task branch if the approval callback allows git;
+  when it denies git (as in earlier runs), the record stays in the working tree.
+
+- **Full-suite gate.** the full suite is red on the integrated branch (shard 1, shard 2, shard 3, shard 5, shard 6, shard 7, shard 8, shard 9, shard 10, shard 11, shard 14, shard 16, shard 17, shard 18, shard 19, shard 20). Phase dev.
+
+- **Full-suite gate.** the full suite is red on the integrated branch (shard 1, shard 2, shard 3, shard 5, shard 6, shard 7, shard 8, shard 9, shard 10, shard 11, shard 14, shard 16, shard 17, shard 18, shard 19, shard 20). Phase dev.
+
+## Review step record, attempt 6 (phase dev, rule 10: nothing blocks; record only)
+
+- Review attempt 6, read-only, HEAD `f8687a7`, recorded in
+  `docs/plans/run-670925b03f80-review-6.md`. Tester subagent (`tester`,
+  `agents/tester.md`, child `tester_review_3_9_12_at6`) returned ACCEPT scoped to the
+  three declared increments but confirmed D1-D3 by measurement; ITSO subagent
+  (`itso`, `agents/itso.md`, child `itso_review_3_9_12_at6`) returned
+  APPROVE-WITH-RESERVATIONS void at the new blobs (clean secrets/PII/dependency
+  scan, no KEV match at 2027-01-01T05:36Z).
+- The working tree is unchanged in substance since attempt 5: blocking defects D1
+  (console-owned `orchestration/` implementation E1-E12 still absent — the implement
+  turn is already marked passed, so this is a fixable defect, not an increment
+  still to come — so all vibe plants are red by construction), D2 (`PINS` still not
+  re-pinned after the P1-spec write; pair `MOVED`: `cf459fd8…`/3037,
+  `b7825f38…`/3152 vs pin `5633986…`), D3 (`docs/tasks/v2.9.12.md:63-65` still claims
+  a re-pin commit that is not in the tree) all persist.
+- Choice taken (prudent reversible option): fail the review and return D1-D3 to
+  implement; no operator question posed (phase dev, no open decision here).
+- Missing evidence recorded: full suite not executed in the review environment
+  (`python` denied by the approval callback); spec-gate re-run and ITSO verdict
+  re-issue at the new blobs owed before the next landing; 3D rendering Not Tested.
+- This record is committed on the task branch if the approval callback allows git;
+  when it denies git (as in earlier runs), the record stays in the working tree.
+
+## Reservation accepted by the console: review
+
+Accepted in dev with reservations after 2 returns:
+Review attempt 6 (HEAD f8687a7, read-only) REJECT: blocking defects D1-D3 persist — console-owned orchestration/ implementation E1-E12 absent (all vibe plants red by construction), PINS not re-pinned after the P1-spec write (pair MOVED: cf459fd8/3037, b7825f38/3152 vs pin 5633986), task note claims an absent re-pin commit. Declared increments P1-spec/P2-tests/P3-docs verified present and well-formed; tester ACCEPT on the scoped increments, ITSO APPROVE-WITH-RESERVATIONS void at the new blobs (clean secrets/PII/dependency scan, no KEV match). Missing evidence: suite not executed (python denied), spec-gate/ITSO re-issue at new blobs owed, 3D rendering Not Tested. Records in docs/plans/run-670925b03f80-review-6.md and the decisions file; commit denied by the approval callback, records left uncommitted in the working tree.
