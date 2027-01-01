@@ -2100,6 +2100,11 @@ went to (developer, tester, itso, ux_analyst and others). This section amends R-
   open at the end of the step to never answered. No prompt, `rawInput` or result text SHALL be
   stored (R-OG-100.4). *Check:* a stub ACP session emitting an answered, a failed and an
   open call gives three records with the mapped outcomes and none of their text.
+  A vibe delegation is an `agents.spawn` call (`_meta.tool_name`, `kind` `think`, `rawInput.agent`
+  `generic`), read like a `task` call, live and backfilled. Its role is the longest role id made of
+  whole words of the title `Starting <name>` (`-` read as `_`), else the first `agents/<id>.md` the
+  task names, else a helper. Its `completed` status says the subagent was started, which the record
+  reads as answered. *Check:* a spawn titled `Starting review-team-lead` records `team_lead`.
 - R-OG-64.7 The delegation tracker SHALL be wired for every agent kind in `REPORTING_KINDS`
   (R-OG-100.1), not only for `claude`: each wiring site SHALL read the one declared set, so the
   tracker and the `reported` flag of R-OG-70.5 never disagree. *Check:* a seeded vibe run records
@@ -3020,6 +3025,8 @@ R-OG-82. New in v2.9.12.
   the other kinds, and `subagent_type`, when kept, SHALL be bounded to 64 characters. *Check:* a
   stub session whose tool call carries a sentinel prompt yields a record holding no sentinel
   anywhere.
+  Vibe itself delegates through `agents.spawn` calls (R-OG-64.6): their title, and the
+  `agents/<id>.md` their task names, are read to resolve the role and are not stored.
 - R-OG-100.5 The delegation record schema SHALL NOT change: live vibe records and backfilled ones
   use the existing fields, with `source='transcript'` marking the backfill (R-OG-64.8).
   *Check:* the stored fields of a vibe record are exactly those of a claude record plus the

@@ -2131,6 +2131,12 @@ rôle visé (developer, tester, itso, ux_analyst et d'autres). Cette section ame
   enregistré (R-OG-100.4). *Check* : une session ACP bouchon émettant un appel répondu, un appel
   échoué et un appel ouvert donne trois enregistrements avec les issues correspondantes et aucun de
   leurs textes.
+  Une délégation vibe est un appel `agents.spawn` (`_meta.tool_name`, `kind` `think`,
+  `rawInput.agent` `generic`), lu comme un appel `task`, en direct comme en rattrapage. Son rôle est
+  le plus long identifiant de rôle formé de mots entiers du titre `Starting <nom>` (`-` lu `_`),
+  sinon le premier `agents/<id>.md` que nomme la tâche, sinon un assistant. Son statut `completed`
+  dit que le sous-agent a été lancé, ce que l'enregistrement lit comme répondu. *Check* : un appel
+  titré `Starting review-team-lead` enregistre `team_lead`.
 - R-OG-64.7 Le traqueur de délégations SHALL être branché pour chaque type d'agent de
   `REPORTING_KINDS` (R-OG-100.1), pas seulement pour `claude` : chaque site de branchement SHALL lire
   l'ensemble déclaré unique, afin que le traqueur et le drapeau `reported` de R-OG-70.5 ne
@@ -3133,6 +3139,8 @@ R-OG-64.5, R-OG-68, R-OG-70, R-OG-77.2 et R-OG-82. Nouvelle en v2.9.12.
   fonction d'identification que les autres types, et `subagent_type`, quand il est gardé, SHALL
   être borné à 64 caractères. *Check* : une session bouchon dont l'appel d'outil porte un prompt
   sentinelle produit un enregistrement ne contenant la sentinelle nulle part.
+  Vibe délègue par des appels `agents.spawn` (R-OG-64.6) : leur titre, et le `agents/<id>.md` que
+  nomme leur tâche, sont lus pour résoudre le rôle et ne sont pas enregistrés.
 - R-OG-100.5 Le schéma de l'enregistrement de délégation NE SHALL PAS changer : les enregistrements
   vibe en direct et ceux reconstitués utilisent les champs existants, avec `source='transcript'`
   marquant la reconstitution (R-OG-64.8). *Check* : les champs stockés d'un enregistrement vibe sont
