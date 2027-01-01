@@ -712,6 +712,37 @@ def record_report(workspace, run, step, status, git_fn=None, log=print):
     return relative
 
 
+def record_decisions(workspace, run, git_fn=None, log=print):
+    """Commit the run's decisions file before a delivery (`R-OG-98.1`).
+
+    The console itself appends to ``docs/tasks/run-<id>-decisions.md`` (the full-suite gate, the
+    questions) and read-only steps cannot commit it, so it blocked the delivery. That one file is
+    committed by explicit path, on a ``task/*`` branch only. Best-effort: on a failure the delivery
+    refusal names the file.
+    """
+
+    run_id = str(run["id"])
+    if not _RUN_ID_RE.fullmatch(run_id):
+        return
+    name = f"docs/tasks/run-{run_id}-decisions.md"
+    path = Path(workspace) / name
+    git = git_fn or default_git
+    try:
+        if not path.is_file() or path.is_symlink() or not current_task_branch(workspace, git):
+            return
+        if not git(workspace, "status", "--porcelain", "--", name).stdout.strip():
+            return
+        text = path.read_bytes().decode("utf-8", errors="replace")
+        redacted = transcripts.redact_text(text)
+        if redacted != text:
+            path.write_bytes(redacted.encode("utf-8"))
+        git(workspace, "add", "--", name)
+        git(workspace, "commit", "-m", f"docs(run): run {run_id}, decisions", "--", name)
+        log(f"delivery: {name} committed by the console")
+    except (DeliveryError, OSError) as exc:
+        log(f"delivery: {name} not committed ({exc})")
+
+
 _SAFE_PATH_RE = re.compile(r"(?!-)[A-Za-z0-9._/-]+")
 
 

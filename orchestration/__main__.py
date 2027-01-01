@@ -1387,6 +1387,7 @@ def _drive_steps(store, workspace, args):
                             delivery_module.check_authority_mirror(workspace)
                             release = (delivery_module.detect_release(run["request"])
                                        or delivery_module.spec_release(workspace))
+                        delivery_module.record_decisions(workspace, run)
                         delivery_module.deliver(workspace, release=release)
                         # `R-OG-83.4`: a successful retry clears a recorded error.
                         store.clear_delivery_error(run_id)
@@ -1400,7 +1401,9 @@ def _drive_steps(store, workspace, args):
                             run_id, f"{reason}\n{views.WAITING_COMMIT_MARK}{waiting}")
                         print(f"delivery: {reason}", flush=True)
                         print("delivery failed: the run is marked 'completed, delivery failed'.", flush=True)
-                        print(f"delivery: retry with: python -m orchestration deliver --release", flush=True)
+                        # `deliver --release` reads the console's own spec: another project retries by `start`.
+                        retry = f"start {run_id}" if recorded_project else "deliver --release"
+                        print(f"delivery: retry with: python -m orchestration {retry}", flush=True)
                         print(f"delivery: waiting commit: {waiting}", flush=True)
                         return 1
         elif current["status"] in ("failed", "uncertain"):
