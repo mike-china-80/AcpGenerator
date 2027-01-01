@@ -713,34 +713,40 @@ def record_report(workspace, run, step, status, git_fn=None, log=print):
 
 
 def record_decisions(workspace, run, git_fn=None, log=print):
-    """Commit the run's decisions file before a delivery (`R-OG-98.1`).
+    """Commit the files the run left before a delivery (`R-OG-98.1`).
 
-    The console itself appends to ``docs/tasks/run-<id>-decisions.md`` (the full-suite gate, the
-    questions) and read-only steps cannot commit it, so it blocked the delivery. That one file is
-    committed by explicit path, on a ``task/*`` branch only. Best-effort: on a failure the delivery
+    The console appends to the run's decisions file and read-only steps write reports they cannot
+    commit, under ``docs/tasks`` or ``docs/plans``. The ``run-<id>-*.md`` files of this run, and
+    nothing else, are committed by explicit path, on a ``task/*`` branch only. Best-effort: on a failure the delivery
     refusal names the file.
     """
 
     run_id = str(run["id"])
     if not _RUN_ID_RE.fullmatch(run_id):
         return
-    name = f"docs/tasks/run-{run_id}-decisions.md"
-    path = Path(workspace) / name
+    own = re.compile(rf"docs/(?:tasks|plans)/run-{run_id}-[a-z]+\.md")
     git = git_fn or default_git
     try:
-        if not path.is_file() or path.is_symlink() or not current_task_branch(workspace, git):
+        if not current_task_branch(workspace, git):
             return
-        if not git(workspace, "status", "--porcelain", "--", name).stdout.strip():
+        listed = git(workspace, "status", "--porcelain", "--untracked-files=all",
+                     "--", "docs/tasks", "docs/plans").stdout.splitlines()
+        names = [line[3:].strip() for line in listed if own.fullmatch(line[3:].strip())]
+        names = [name for name in names if (Path(workspace) / name).is_file()
+                 and not (Path(workspace) / name).is_symlink()]
+        if not names:
             return
-        text = path.read_bytes().decode("utf-8", errors="replace")
-        redacted = transcripts.redact_text(text)
-        if redacted != text:
-            path.write_bytes(redacted.encode("utf-8"))
-        git(workspace, "add", "--", name)
-        git(workspace, "commit", "-m", f"docs(run): run {run_id}, decisions", "--", name)
-        log(f"delivery: {name} committed by the console")
+        for name in names:
+            path = Path(workspace) / name
+            text = path.read_bytes().decode("utf-8", errors="replace")
+            redacted = transcripts.redact_text(text)
+            if redacted != text:
+                path.write_bytes(redacted.encode("utf-8"))
+        git(workspace, "add", "--", *names)
+        git(workspace, "commit", "-m", f"docs(run): run {run_id}, files", "--", *names)
+        log(f"delivery: {', '.join(names)} committed by the console")
     except (DeliveryError, OSError) as exc:
-        log(f"delivery: {name} not committed ({exc})")
+        log(f"delivery: run files not committed ({exc})")
 
 
 _SAFE_PATH_RE = re.compile(r"(?!-)[A-Za-z0-9._/-]+")

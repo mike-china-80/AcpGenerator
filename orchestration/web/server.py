@@ -3213,12 +3213,16 @@ MAP_LANE = 22
 OVERLAY_MARK = {
     "used": '<circle class="ring" cx="{x}" cy="{y}" r="7"/>',
     "undeclared": '<rect class="box" x="{x}" y="{y}" width="12" height="12" transform="translate(-6 -6)"/>',
+    "unreported": '<circle cx="{x}" cy="{y}" r="6" fill="none" stroke="currentColor" stroke-dasharray="2 3"/>',
 }
 OVERLAY_WORDS = {
     "used": "declared and used",
     "unused": "declared, not used",
     "undeclared": "used, not declared",
+    "unreported": "declared, not reported for this run",
 }
+#: `R-OG-64.5`: why a link of a run that reports no delegation is neither used nor unused.
+UNREPORTED_REASON = "This run does not say who was consulted, so this link is neither used nor unused."
 NO_RUN_SENTENCE = ("No run is chosen, so this map is the declared flow and nothing more: it says "
                    "nothing about who talked in any run.")
 SENTENCE_RECORDED = "Recorded while this run ran: {n} delegation{s}."
@@ -3242,7 +3246,7 @@ def _is_helper_record(record):
     return record.get("target") in (delegations.HELPER, delegations.UNIDENTIFIED)
 
 
-def overlay_flow(flow, records, omissions=None):
+def overlay_flow(flow, records, omissions=None, reported=True):
     """The declared flow with a recorded run laid over it (`R-OG-64.2`).
 
     Returns ``(flow, classes, counts, reasons)``: ``flow`` is a copy that also holds one row per
@@ -3254,6 +3258,8 @@ def overlay_flow(flow, records, omissions=None):
     Helper records (`R-OG-82.4`) are skipped: they never appear as a map role row and never
     count as a role delegation, so a run whose only delegation is a helper overlays nothing.
     ``omissions`` is :func:`explain_omissions`' result: an omitted link takes its sentence.
+    With ``reported`` false the run says nothing of its delegations, so a declared link is
+    ``unreported``, never ``unused`` (`R-OG-64.5`).
     """
 
     out = {"phases": list(flow["phases"]), "roles": list(flow["roles"]), "rows": [dict(r) for r in flow["rows"]]}
@@ -3283,8 +3289,8 @@ def overlay_flow(flow, records, omissions=None):
         reasons.setdefault(
             number, explain_difference(classes[number], record.get("outcome"), record.get("source")))
     for row in out["rows"]:
-        classes.setdefault(row["n"], "unused")
-        reasons.setdefault(row["n"], explain_difference("unused"))
+        classes.setdefault(row["n"], "unused" if reported else "unreported")
+        reasons.setdefault(row["n"], explain_difference("unused") if reported else UNREPORTED_REASON)
     for number, omission in (omissions or {}).get("links", {}).items():
         reasons[number] = omission["why"]
     return out, classes, counts, reasons
@@ -3813,6 +3819,7 @@ def run_overlay(store, root, run_id, roles):
         if label and label != views_json.NOT_RECORDED:
             models[step["name"]] = label
     return {"id": run_id, "records": found, "source": source, "sentence": sentence,
+            "reported": bool(count) or (present and kind == "claude"),
             "outcomes": outcomes, "state": None, "models": models}
 
 
@@ -4106,6 +4113,7 @@ def overlay_legend():
         ("used", "a ring at the start of the arrow"),
         ("unused", "the arrow is faded"),
         ("undeclared", "a square at the start of the arrow"),
+        ("unreported", "a dashed ring at the start of the arrow"),
     )
     return ('<ul class="legend overlay-legend" aria-label="Declared and recorded">'
             + "".join(f'<li class="over-{name}"><b>{_escape(OVERLAY_WORDS[name])}</b>: {_escape(shape)}</li>'
@@ -4127,7 +4135,8 @@ def render_map_page(authority, verdict, flow=None, error=None, runs=(), overlay=
         shown = flow
         if overlay is not None:
             omissions = overlay.get("omissions")
-            shown, classes, counts, reasons = overlay_flow(flow, overlay["records"], omissions)
+            shown, classes, counts, reasons = overlay_flow(
+                flow, overlay["records"], omissions, reported=overlay.get("reported", True))
             words = {name: label for name, label in OVERLAY_WORDS.items()}
         statement = (
             f'<p class="lede" id="flow-declared">{_escape(FLOW_DECLARED)}</p>'

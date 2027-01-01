@@ -11,6 +11,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 > Read with: `spec/orchestrator_gui.md`, the working specification of the
 > orchestrator web interface whose `R-OG-*` clauses land in this release.
 
+### Fixed (v2.9.11)
+
+- The map no longer shows every link as `declared, not used` for a run whose agent reports no
+  delegation (`R-OG-64.5`).
+- The plan prompt names the paths no task may own on the console's own repository (`R-OG-90.1`).
+- Review reports under `docs/tasks` no longer block a delivery (`R-OG-98.1`).
+
 ### Fixed (v2.9.10, review of run 804a21a90a58)
 
 - The console commits the run's decisions file before delivering, which no longer refuses it as

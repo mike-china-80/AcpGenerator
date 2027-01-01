@@ -337,7 +337,7 @@ class OverlayTests(unittest.TestCase):
         import re
         self.assertEqual(len(re.findall(r'<g class="link [^"]* unused"', svg)), len(unused))
         listing = server.map_list(shown, classes, server.OVERLAY_WORDS)
-        for word in server.OVERLAY_WORDS.values():
+        for word in (server.OVERLAY_WORDS[name] for name in ("used", "unused", "undeclared")):
             self.assertIn(word, listing)
 
     def test_a_plant_that_draws_a_link_no_record_and_no_declaration_holds_reddens(self):

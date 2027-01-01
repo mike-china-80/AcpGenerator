@@ -2111,6 +2111,11 @@ rôle visé (developer, tester, itso, ux_analyst et d'autres). Cette section ame
 - R-OG-64.4 Le comportement SHALL être couvert hors ligne, avec un plant qui trace un lien
   qu'aucun enregistrement ni aucune déclaration ne porte, et fait rougir un contrôle. *Check* :
   le plant fait échouer la suite.
+- R-OG-64.5 Quand le run choisi ne rapporte aucune délégation (agent qui ne les rapporte pas, ou ni
+  enregistrement ni transcript), un lien déclaré DOIT se lire `declared, not reported for this run`,
+  avec sa propre forme et sans estompage, et NE DOIT PAS se lire `declared, not used`. *Check* : un
+  run factice sans rapport n'a aucun lien `unused` ; un run avec enregistrements garde les trois
+  marquages.
 
 ### 65. Trier les runs par colonne (R-OG-65)
 
@@ -3012,7 +3017,9 @@ Source : demande de la version v2.9.10, point 4 (leçon R-OG-L11). La livraison 
   commiter laisse un arbre propre et une livraison qui réussit ; seuls les fichiers de rapport sont
   commités. Avant une livraison, la console DOIT de même commiter le
   `docs/tasks/run-<id>-decisions.md` du run, et une livraison échouée d'un projet cible DOIT
-  afficher `start <run>` comme reprise. *Check* : un fichier de décisions modifié est commité seul.
+  afficher `start <run>` comme reprise. Il en va de même pour chaque fichier `run-<id>-*.md` laissé
+  par le run sous `docs/tasks` ou `docs/plans`. *Check* : un fichier de décisions modifié et un
+  rapport non suivi sont commités, et aucun autre fichier.
 - R-OG-98.2 Quand l'arbre est encore sale à la livraison, le refus DOIT lister les fichiers, nommer
   l'étape qui a écrit chacun et donner l'unique commande qui les commite. *Check* : un arbre sale
   semé affiche les fichiers, les étapes et la commande.

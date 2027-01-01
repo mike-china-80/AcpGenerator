@@ -2083,6 +2083,10 @@ went to (developer, tester, itso, ux_analyst and others). This section amends R-
   *Check:* the three cases show three different sentences.
 - R-OG-64.4 The behaviour SHALL be covered offline, with a plant that draws a link no record and
   no declaration holds, and reddens a check. *Check:* the plant fails the suite.
+- R-OG-64.5 When the chosen run reports no delegation (an agent that does not report them, or no
+  record and no transcript), a declared link SHALL read `declared, not reported for this run`, with
+  its own shape and no fading, and SHALL NOT read `declared, not used`. *Check:* a stub run with no
+  report has no `unused` link; a run with records keeps the three markings.
 
 ### 65. Sort the runs by column (R-OG-65)
 
@@ -2908,7 +2912,9 @@ read-only with git denied. This section amends R-OG-83. New in v2.9.10.
   review step that writes its report and cannot commit leaves a clean tree and a delivery that
   succeeds; only the report files are committed. Before a delivery the console SHALL likewise
   commit the run's `docs/tasks/run-<id>-decisions.md`, and a target project's failed delivery
-  SHALL print `start <run>` as the retry. *Check:* a modified decisions file is committed alone.
+  SHALL print `start <run>` as the retry. The same holds for every `run-<id>-*.md` file the run left
+  under `docs/tasks` or `docs/plans`. *Check:* a modified decisions file and an untracked report are
+  committed, and no other file.
 - R-OG-98.2 When the tree is still unclean at delivery, the refusal SHALL list the files, name the
   step that wrote each and give the one command that commits them. *Check:* a seeded unclean tree
   prints the files, the steps and the command.
