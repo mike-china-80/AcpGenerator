@@ -120,6 +120,7 @@ window picks an agent and a model per step (R-OG-20).
 
 | Version | Date | Change |
 | --- | --- | --- |
+| `v2.9.12` | 2027-01-01 | The request of release v2.9.12: the delegations of a vibe run are recorded live from its ACP notifications and backfilled from its ACP-shaped transcripts, and reported on every served surface — 2D map, 3D view, list and run analysis (R-OG-100, R-OG-64.6, R-OG-64.7, R-OG-64.8); the `reported` flag, the sentence cascade and case 5 are keyed off the one declared `REPORTING_KINDS` set instead of `claude` alone (R-OG-64.5, R-OG-68.6, R-OG-70.5, R-OG-77.2, R-OG-82.6, R-OG-86.4). |
 | `v2.9.11` | 2027-01-01 | Fixes found by using v2.9.10: Vibe usage is read with the signed-in plan (R-OG-96.4), a missing `VERSION` file is created (R-OG-24.5), a hyphenated heading is not an increment (R-OG-81.2), read-only steps may read the role profiles (R-OG-24.4), and the decisions file never blocks a delivery (R-OG-98.1). |
 | `v2.9.10` | 2026-12-31 | The request of release v2.9.10: the `acp-tasks` block is described once with a literal example, the plan-review gate runs the parser and a step stops after 3 identical failures (R-OG-95, amends R-OG-81), usage comes from one function with a value or a closed reason everywhere (R-OG-96, amends R-OG-89), a delivery done by hand is recorded (R-OG-97, amends R-OG-85), a read-only step never blocks the delivery (R-OG-98, amends R-OG-83), and an uncertain step may change its model with acknowledgement (R-OG-99, amends R-OG-91.2). |
 | `v2.9.9` | 2026-12-31 | The request of release v2.9.9: Vibe's usage is read from its own CLI's `/usage` in the measured non-interactive form first, with the app server's `account/read` as the in-source fallback, and the no-reading sentence no longer blames the CLI when it carries `/usage` (amends R-OG-52.3, R-OG-89.1), the polled pages carry an attention banner when a run's open-question count rises from zero (R-OG-92), and a per-event Alerts card sets screen and sound for each of four events (R-OG-93); the WaveMascot-fork mascot personas and remote Telegram-style actions are deliberately not ported (R-OG-94). |
@@ -2087,6 +2088,27 @@ went to (developer, tester, itso, ux_analyst and others). This section amends R-
   record and no transcript), a declared link SHALL read `declared, not reported for this run`, with
   its own shape and no fading, and SHALL NOT read `declared, not used`. *Check:* a stub run with no
   report has no `unused` link; a run with records keeps the three markings.
+  Amended in v2.9.12 by R-OG-100: for a run whose agent kind is in `REPORTING_KINDS` (R-OG-100.1),
+  `declared, not reported for this run` SHALL be read only when no delegation record was recovered
+  at all, live (R-OG-64.6) or from the transcript (R-OG-64.8); a reporting kind never gets the
+  `does not report delegations` reading of R-OG-77.2 case 5.
+- R-OG-64.6 While a vibe step runs, the console SHALL record each delegation from the ACP
+  `session/update` `tool_call` and `tool_call_update` notifications of the `task` tool, with a
+  `session/request_permission` carrying the same `toolCallId` as a fallback start: the run, the
+  phase, who delegated, the role it went to, the time and the outcome, where a `completed` status
+  maps to answered, a `failed` status to failed, a refused permission to failed, and a call still
+  open at the end of the step to never answered. No prompt, `rawInput` or result text SHALL be
+  stored (R-OG-100.4). *Check:* a stub ACP session emitting an answered, a failed and an
+  open call gives three records with the mapped outcomes and none of their text.
+- R-OG-64.7 The delegation tracker SHALL be wired for every agent kind in `REPORTING_KINDS`
+  (R-OG-100.1), not only for `claude`: each wiring site SHALL read the one declared set, so the
+  tracker and the `reported` flag of R-OG-70.5 never disagree. *Check:* a seeded vibe run records
+  its delegations exactly like a seeded claude run.
+- R-OG-64.8 A run that predates live vibe recording SHALL be backfilled from its ACP-shaped
+  transcript lines (`dir` `in` tool calls plus `dir` `out` permission results), emitting records
+  with `source='transcript'`, idempotently keyed on the ACP `toolCallId` (R-OG-100.8), skipping
+  unparseable lines (R-OG-100.6). *Check:* a seeded vibe transcript yields the same records as the
+  live path, and a second read adds none.
 
 ### 65. Sort the runs by column (R-OG-65)
 
@@ -2171,6 +2193,12 @@ pairs it already shows.
   show a third sentence, saying this run recorded delegations and none were made, distinct from
   R-OG-68.3 and R-OG-68.4. *Check:* the three sentences of R-OG-68.3, R-OG-68.4 and R-OG-68.5 are
   pairwise distinct text.
+- R-OG-68.6 In the analysis of a run, the `reported` reading SHALL be keyed off
+  `REPORTING_KINDS` (R-OG-100.1), not off `kind == "claude"`: a vibe run with records SHALL show
+  them (R-OG-68.2), a vibe run with a readable transcript SHALL show the transcript rows
+  (R-OG-68.3), and a vibe run with neither SHALL show R-OG-68.4 or R-OG-68.5, never the case-5
+  sentence of R-OG-77.2. *Check:* a seeded vibe run takes each of the three sentences, and a
+  seeded codex run keeps the case-5 sentence.
 
 ### 69. The 3D view replays a run and the declared flow (R-OG-69)
 
@@ -2234,6 +2262,11 @@ says nothing of why. The operator wants a reading of that difference, not only i
 - R-OG-70.4 The sentence of R-OG-70.1 or R-OG-70.2 SHALL be the same whichever map renders it (2D,
   3D, or the analysis section of R-OG-68): one function derives it, not one per renderer. *Check:*
   a single seeded link shows the identical sentence on both a 2D render and the analysis section.
+- R-OG-70.5 The `reported` flag that drives the sentence cascade and the `unreported` marking SHALL
+  be keyed off the one declared `REPORTING_KINDS` set (R-OG-100.1), read at the one flag site, in
+  the same commit as the tracker wiring of R-OG-64.7; a kind outside the set SHALL keep the
+  `declared, not reported for this run` marking and case 5 of R-OG-77.2. *Check:* a vibe run with
+  records shows zero `unreported` rows; a codex run keeps them.
 
 ### 71. Choose and add a target git project from the Launch page (R-OG-71)
 
@@ -2428,6 +2461,10 @@ Source: request of release v2.9.6, item 6. This section amends R-OG-70.1 and R-O
   A phase that is not a console step (framing, clarification, approval, delivery) reads `The phase
   <phase> is not a console step: the console records no delegation for it.` A link whose records
   all failed SHALL NOT be marked as used without that failure. *Check:* one seeded run per case.
+  Amended in v2.9.12 by R-OG-100: case 5 SHALL apply only to a run whose agent kind is outside
+  `REPORTING_KINDS` (R-OG-100.1); a run of a reporting kind with no recovered record gets the
+  `declared, not reported for this run` marking (R-OG-64.5) and its none-reported sentence,
+  never case 5.
 - R-OG-77.3 Case 4 SHALL apply only when the run has no delegation record, the step has no
   transcript and the attempt started before the store's first recorded delegation. Declared tasks
   SHALL record delegations like a step. *Check:* a newer run without records does not get case 4.
@@ -2578,6 +2615,12 @@ section amends R-OG-64.1 and R-OG-68.
   delegation is a helper still yields the R-OG-77.2 sentence for the expected role.
 - R-OG-82.5 The page SHALL explain that a helper is a generic subagent, not one of the twelve
   roles. *Check:* the explanatory sentence is served.
+- R-OG-82.6 The helper labelling of R-OG-82.1–82.4 SHALL apply unchanged to vibe-sourced records,
+  live (R-OG-64.6) or backfilled (R-OG-64.8): an agent the console cannot attribute to a role
+  SHALL be stored as `target='helper'` with `subagent_type=None`, rendered
+  `helper, type not recorded` (R-OG-100.7), and SHALL never count as a role delegation
+  (R-OG-82.4). *Check:* a vibe record naming no role renders `helper, type not recorded` and the
+  expected role keeps its R-OG-77.2 sentence.
 
 ### 83. A failed delivery marks the run and says how to retry (R-OG-83)
 
@@ -2670,6 +2713,10 @@ section amends R-OG-63.4 and R-OG-84.
   (R-OG-63.4, R-OG-69). *Check:* screenshots at 390, 1024 and 1440 px, light and dark, are read;
   real drag, wheel, touch and Play are tried through CDP; anything not tested is marked "not
   tested".
+- R-OG-86.4 Play SHALL replay the delegations recorded for a vibe run — live (R-OG-64.6) or
+  backfilled from the transcript (R-OG-64.8) — on the same timeline as the attempts, reading the
+  delegation records' end times. *Check:* a seeded vibe run's playback lights a link recorded at
+  its phase.
 
 ### 87. A step page paginates its transcripts (R-OG-87)
 
@@ -2943,3 +2990,48 @@ step. This section amends R-OG-91.2. New in v2.9.10.
 - R-OG-99.2 R-OG-91.2 otherwise stands: a running step, a passed step, and a step with a live
   attempt SHALL be refused with a clear reason that changes nothing. *Check:* each state is allowed
   or refused as stated.
+
+### 100. Vibe delegations are recorded and reported (R-OG-100)
+
+Source: request of release v2.9.12. In a vibe run every declared link read `declared, not reported for
+this run`, because the delegation tracker was wired only for `claude` and the `reported` flag
+hard-coded `kind == "claude"`. This section amends R-OG-64.5, R-OG-68, R-OG-70, R-OG-77.2 and
+R-OG-82. New in v2.9.12.
+
+- R-OG-100.1 The console SHALL declare one set `REPORTING_KINDS = ("claude", "vibe")` in one
+  place; every site that decides whether a run's agent reports delegations — the tracker wiring of
+  R-OG-64.7, the `reported` flag of R-OG-70.5, the sentence cascade, case 5 of R-OG-77.2 and the
+  analysis of R-OG-68.6 — SHALL read that one set, and a kind outside the set SHALL keep the
+  not-reporting behaviour. *Check:* each of the five sites reads the declared set; adding a third
+  kind to the set changes all five, and removing `vibe` reverses them.
+- R-OG-100.2 A run whose agent kind is in `REPORTING_KINDS` SHALL have its delegations recorded
+  and reported on every served surface — 2D map, 3D view, list and run analysis: a vibe run with
+  records SHALL show zero `unreported` rows and the recorded sentence, and a vibe run with no
+  recovered record SHALL keep `declared, not reported for this run` with the none-reported
+  sentence, never case 5 of R-OG-77.2. *Check:* a seeded vibe run with records and one with an
+  empty transcript show the two sentences, and neither shows case 5.
+- R-OG-100.3 The reason sentence of a link of a vibe run SHALL be derived by the same one function
+  as every other link (R-OG-70.4), byte-identical on the 2D map, the 3D view, the list and the
+  analysis, and a transcript-sourced row SHALL be marked `read from the transcript`
+  (R-OG-64.3). *Check:* a seeded vibe link shows the identical sentence on the four surfaces with
+  the transcript mark.
+- R-OG-100.4 No prompt, `rawInput` or result text of a vibe tool call SHALL be stored in a
+  delegation record: the role SHALL be resolved only through the same identification function as
+  the other kinds, and `subagent_type`, when kept, SHALL be bounded to 64 characters. *Check:* a
+  stub session whose tool call carries a sentinel prompt yields a record holding no sentinel
+  anywhere.
+- R-OG-100.5 The delegation record schema SHALL NOT change: live vibe records and backfilled ones
+  use the existing fields, with `source='transcript'` marking the backfill (R-OG-64.8).
+  *Check:* the stored fields of a vibe record are exactly those of a claude record plus the
+  source value.
+- R-OG-100.6 Unparseable lines of an old ACP transcript SHALL be skipped without aborting the
+  backfill and without storing any fragment; a vibe run keeps `declared, not reported for this
+  run` only when no record was recovered at all, never case 5. *Check:* a transcript mixing
+  corrupt lines with parseable ones yields the parseable records only, and the backfill completes.
+- R-OG-100.7 A vibe delegation whose agent cannot be attributed to a role SHALL be stored as
+  `target='helper'` with `subagent_type=None`, rendered `helper, type not recorded` (R-OG-82.2), and
+  SHALL never count as a role delegation (R-OG-82.4). *Check:* a stub call naming no role renders
+  `helper, type not recorded` and the expected role keeps its R-OG-77.2 sentence.
+- R-OG-100.8 The backfill of R-OG-64.8 SHALL be idempotent, keyed on the ACP `toolCallId`:
+  reading the same transcript twice SHALL add no second record. *Check:* a second read of a
+  seeded transcript leaves the record count unchanged.
