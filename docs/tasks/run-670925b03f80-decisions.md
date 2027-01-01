@@ -1016,9 +1016,25 @@ Review attempt 21 (read-only): declared increments P1-spec/P2-tests/P3-docs veri
 
 - **Full-suite gate.** the full suite is red on the integrated branch (shard 1, shard 2, shard 3, shard 5, shard 6, shard 7, shard 8, shard 9, shard 10, shard 11, shard 14, shard 16, shard 17, shard 18, shard 19, shard 20). Phase dev.
 
+## Review attempt 24 (read-only): D1/D2 still blocking; ok=false
+
+Reviewed `git diff origin/main...HEAD` at HEAD `911ab48` against the approved plan. Primary
+thread re-measured: 0 files changed under `orchestration/`; no `REPORTING_KINDS`/`identify_acp`;
+`kind == "claude"` still at `__main__.py:594/:601/:743/:755` and `server.py:3822`; `VibeAcp`
+has no `on_message`; spec pair measured EN `cf459fd8…`/3037 + FR `b7825f38…`/3152 vs
+`pins.py` pin `dd6baab0…`/2945 + `17797ada…`/3051 at `5633986` (pair MOVED, no re-pin).
+Suite execution denied by the approval callback → Not Tested; implement reports 16 shards red.
+- Question: Tester subagent acceptance verification of P1/P2/P3 and D1/D2 (role tester, agents/tester.md, child tester_review_3_9_12_at24)
+  Answer: REJECT — P1 PASS (content) / Fail (procedure), P2 PASS as written (suite Not Tested, plants statically red), P3 PASS; D1 (console-owned orchestration/ E1–E12 absent) and D2 (pair MOVED, re-pin owed) CONFIRMED blocking by re-measurement.
+- Question: ITSO subagent security review of the diff (role itso, agents/itso.md, child itso_review_3_9_12_at24)
+  Answer: APPROVE-WITH-RESERVATIONS bound to EN cf459fd8…/3037 + FR b7825f38…/3152, void at any new blob; nothing security-blocking (secrets/PII clean, no new sink, CVE-2026-133949 not in KEV as of 2027-01-01); reservations R-ITS-1 (pip 26.2.1 CVE-2026-133949, non-KEV, dev) and R-ITS-2 (re-pin + verdict re-issue owed).
+Decision: fail the review (ok=false), remaining = [D1, D2] for implement — a defect implement
+can fix still fails review; the dev "suite red as reservation" note does not close D1. Record:
+`docs/plans/run-670925b03f80-review-24.md` + this appendix. Phase dev: no operator question.
+
 ## Questions to the Project Lead: review
 
-- Question: Tester subagent acceptance verification of P1/P2/P3 and D1/D2 (role tester, agents/tester.md, child tester_review_3_9_12_at23)
-  Answer: REJECT — P1 PASS, P2 PASS as written (suite Not Tested, plants statically red), P3 PASS; D1 and D2 CONFIRMED blocking by re-measurement.
-- Question: ITSO subagent security review of the diff (role itso, agents/itso.md, child itso_review_3_9_12_at23)
-  Answer: APPROVE-WITH-RESERVATIONS bound to EN cf459fd8…/3037 + FR b7825f38…/3152, void at any new blob; nothing security-blocking (secrets/PII clean, no new sink, no applicable KEV); reservations R-ITS-3.9.12-D1 and R-ITS-3.9.12-D2 (pair-MOVED re-pin + verdict re-issue owed).
+- Question: Tester subagent acceptance verification of P1/P2/P3 and D1/D2 (role tester, agents/tester.md, child tester_review_3_9_12_at24)
+  Answer: REJECT — P1 PASS (content)/Fail (procedure), P2 PASS as written (suite Not Tested, plants statically red), P3 PASS; D1 and D2 CONFIRMED blocking by re-measurement.
+- Question: ITSO subagent security review of the diff (role itso, agents/itso.md, child itso_review_3_9_12_at24)
+  Answer: APPROVE-WITH-RESERVATIONS bound to EN cf459fd8…/3037 + FR b7825f38…/3152, void at any new blob; nothing security-blocking (secrets/PII clean, no new sink, CVE-2026-133949 not in KEV as of 2027-01-01); reservations R-ITS-1 (pip 26.2.1 CVE-2026-133949 non-KEV dev) and R-ITS-2 (re-pin + verdict re-issue owed).
