@@ -703,6 +703,14 @@ def commit_trailer(agent):
     )
 
 
+#: `R-OG-90.1`: said up front, or the plan is refused for it once per retry.
+UNMERGED_PATHS_RULE = (
+    "This repository is the console itself. No task of the acp-tasks block may own a path under: "
+    "{paths}. Give such files to no task: describe them in prose as written by the implement turn, "
+    "under a heading without digits. If nothing else is left to declare, write no acp-tasks block."
+)
+
+
 def step_prompt(store, run, step, operator_answers=None, agent=None):
     name = step["name"]
     sections = [
@@ -762,6 +770,10 @@ def step_prompt(store, run, step, operator_answers=None, agent=None):
             sections.append(REPLAN_RULE.format(run_id=run["id"]))
         if run["phase"] == "dev":
             sections.append(DEV_CONSULTATION_RULE)
+        if not project:
+            from .parallel import DENIED_PREFIXES
+
+            sections.append(UNMERGED_PATHS_RULE.format(paths=", ".join(DENIED_PREFIXES)))
     if run["phase"] == "dev":
         sections.append(
             "This run is in phase dev, where nothing blocks (agents/team_lead.md rule 10). "
