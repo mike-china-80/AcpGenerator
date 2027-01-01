@@ -67,3 +67,55 @@ Reservations (open findings with owner and reopen condition; non-blocking per ru
   Answer: Analyst wave 2: R-OG-100.6 (skip unparseable lines, never abort, never store fragments, never fall to case 5), R-OG-100.7 (non-role agent stored as target='helper', subagent_type=None, rendered 'helper, type not recorded' per R-OG-82.2, never counted per R-OG-82.4), plus new R-OG-100.8 (backfill idempotent, keyed on toolCallId).
 - Question: Does the recorded tester contribution (AC-A1..C5) cover the wave-1 confirmed gaps?
   Answer: Tester wave 2: COMPLETE — both 3D renderers for the unreported dashed ring, test_vibe_delegations.py in the validation set, single-expectation-change guard, reddening plants, full-suite output on the reviewed commit, and all vibe edge cases; recommended validation list folded into P2-tests.
+
+- **Full-suite gate.** the full suite is red on the integrated branch (shard 1, shard 2, shard 3, shard 5, shard 6, shard 7, shard 8, shard 9, shard 10, shard 11, shard 14, shard 16, shard 17, shard 18, shard 19, shard 20). Phase dev.
+
+- **Full-suite gate.** the full suite is red on the integrated branch (shard 1, shard 2, shard 3, shard 5, shard 6, shard 7, shard 8, shard 9, shard 10, shard 11, shard 14, shard 16, shard 17, shard 18, shard 19, shard 20). Phase dev.
+
+## Review step record, attempt 3 (phase dev, rule 10: nothing blocks; record only)
+
+- Review attempt 3, read-only, HEAD `5bb9628`, recorded in
+  `docs/plans/run-670925b03f80-review-3.md`. Tester subagent (`tester`,
+  `agents/tester.md`, child `tester_review_3_9_12_at3`) returned TESTER-VERDICT
+  REJECT; ITSO subagent (`itso`, `agents/itso.md`, child `itso_review_3_9_12_at3`)
+  returned APPROVE-WITH-RESERVATIONS void at the new blobs.
+- The working tree is unchanged since attempt 2: blocking defects D1 (console-owned
+  `orchestration/` implementation E1-E12 still absent, so all vibe plants are red by
+  construction), D2 (`PINS` still not re-pinned after the P1-spec write; pair `MOVED`:
+  `cf459fd8…`/3037, `b7825f38…`/3152 vs pin `5633986…`), D3 (`docs/tasks/v2.9.12.md:65`
+  claims a re-pin commit that is not in the tree) all persist.
+- Choice taken (prudent reversible option): fail the review and return D1-D3 to
+  implement; no operator question posed (phase dev, no open decision here).
+- Missing evidence recorded: full suite not executed in the review environment
+  (`python` denied by the approval callback); spec-gate re-run and ITSO verdict
+  re-issue at the new blobs owed before the next landing.
+- This record is committed on the task branch if the approval callback allows git;
+  when it denies git (as in earlier runs), the record stays in the working tree.
+
+## Review step record (phase dev, rule 10: nothing blocks; record only)
+
+- Review attempt 2, read-only, HEAD `5bb9628`, recorded in
+  `docs/plans/run-670925b03f80-review-2.md`. Tester subagent (`tester`,
+  `agents/tester.md`) returned TESTER-VERDICT REJECT; ITSO subagent (`itso`,
+  `agents/itso.md`) returned APPROVE-WITH-RESERVATIONS void at the new blobs.
+- Blocking defects returned to the implement turn (fixable, so review fails):
+  D1 the console-owned `orchestration/` implementation (edit list E1-E12) is absent
+  from the branch, so all vibe plants are red by construction; D2 `PINS` was not
+  re-pinned after the P1-spec write (pair `MOVED`: `cf459fd8…`/3037,
+  `b7825f38…`/3152 vs pin `5633986…`), so spec-gate and ITSO verdicts are void at
+  the current blobs; D3 `docs/tasks/v2.9.12.md` claims a re-pin commit that is not
+  in the tree.
+- Choice taken (prudent reversible option): fail the review and return D1-D3 to
+  implement; no operator question posed (phase dev, no open decision here).
+- Missing evidence recorded: full suite not executed in the review environment
+  (`python` denied by the approval callback); spec-gate re-run and ITSO verdict
+  re-issue at the new blobs owed before the next landing.
+- This record is committed on the task branch if the approval callback allows git;
+  when it denies git (as in earlier runs), the record stays in the working tree.
+
+- **Full-suite gate.** the full suite is red on the integrated branch (shard 1, shard 2, shard 3, shard 5, shard 6, shard 7, shard 8, shard 9, shard 10, shard 11, shard 14, shard 16, shard 17, shard 18, shard 19, shard 20). Phase dev.
+
+## Reservation accepted by the console: review
+
+Accepted in dev with reservations after 2 returns:
+Review attempt 3 (HEAD 5bb9628): REJECT. Blocking defects D1-D3 persist unchanged - console-owned orchestration/ implementation E1-E12 absent (all vibe plants red by construction), PINS not re-pinned after the spec write (pair MOVED: cf459fd8/3037, b7825f38/3152 vs pin 5633986), task note claims an absent re-pin commit. Tester subagent REJECT (P1-spec pass as written, P2-tests not accepted, P3-docs accepted with D3); ITSO subagent APPROVE-WITH-RESERVATIONS void at the new blobs (clean secrets/PII/dependency scan, no KEV match). Missing evidence: suite not executed (python denied), spec-gate/ITSO re-issue at new blobs owed. Records written to docs/plans/run-670925b03f80-review-3.md and the decisions file; commit denied by the approval callback, records left uncommitted in the working tree.
