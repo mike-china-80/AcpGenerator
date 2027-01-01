@@ -836,3 +836,8 @@ Review attempt 15 (read-only): declared increments P1-spec/P2-tests/P3-docs veri
 
 Accepted in dev with reservations after 2 returns:
 Review attempt 18 at HEAD d82dd2e: declared increments P1-spec/P2-tests/P3-docs pass (statically; suite Not Tested), but D1 (console-owned orchestration/ E1-E12 absent — no REPORTING_KINDS, no VibeAcp.on_message, kind=="claude" still hard-coded, no 3D unreported ring) and D2 (spec pair MOVED to cf459fd8…/3037 + b7825f38…/3152 vs pins.py pin dd6baab0…/2945 + 17797ada…/3051 at 5633986, re-pin owed) are CONFIRMED by both the tester and the ITSO; ok=false, remaining=[D1, D2] for implement. Records: docs/plans/run-670925b03f80-review-18.md + decisions-file appendix; commit denied by the approval callback, records uncommitted in the working tree.
+
+## Questions to the Project Lead: validate
+
+- Question: In phase dev, with review-returned defects D1 (E1-E12 absent) and D2 (PINS not re-pinned, pair MOVED) undelivered and the suite red, does validate return ok=false with remaining, or does rule 10 force ok=true?
+  Answer: ok=false — the validate instruction (ok=false for unresolved blockers or missing mandatory evidence) and the carve-out 'a defect that implement can fix still fails review' (backends.py:777-788); rule 10 covers open decisions, withheld verdicts and advisories only, not fixable defects. Recorded by team_lead subagent (child team_lead_validate_3_9_12) in docs/tasks/run-670925b03f80-decisions.md and docs/plans/run-670925b03f80-validate.md; binding answer on record, re-verified against the tree this turn.
