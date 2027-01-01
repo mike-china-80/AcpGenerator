@@ -1059,6 +1059,8 @@ class VibeAcp(Watched):
 
     #: Until a step says it writes, every permission request is refused.
     write = False
+    #: The delegation tracker, wired when the run's kind is in `REPORTING_KINDS` (`R-OG-64.7`).
+    on_message = None
 
     @property
     def notifications(self):
@@ -1086,6 +1088,8 @@ class VibeAcp(Watched):
         interactive request keeps the default refusal.
         """
 
+        if self.on_message is not None:
+            self.on_message(message)  # `R-OG-64.6`: the tracker reads the permission request
         if message.get("method") != "session/request_permission":
             refuse_interactive(self.client.transport, message)
             return
@@ -1101,7 +1105,10 @@ class VibeAcp(Watched):
             allowed = profile_read_option(message.get("params") or {})
             if allowed:
                 outcome = {"outcome": "selected", "optionId": allowed}
-        self.client.transport.send({"id": message["id"], "result": {"outcome": outcome}})
+        result = {"id": message["id"], "result": {"outcome": outcome}}
+        self.client.transport.send(result)
+        if self.on_message is not None:
+            self.on_message(result)  # and its answer: a refusal ends the call (`R-OG-64.6`)
 
     @staticmethod
     def _prompt_error(error):
@@ -1193,6 +1200,8 @@ class VibeAcp(Watched):
             except Empty:
                 continue
             self._hear(clock, vibe_doing(message))
+            if self.on_message is not None:
+                self.on_message(message)  # `R-OG-64.6`: the delegation tracker reads each ACP record
             if message.get("id") == prompt_id:
                 if "error" in message:
                     raise WorkflowError(self._prompt_error(message["error"]))

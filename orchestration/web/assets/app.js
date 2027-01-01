@@ -3759,6 +3759,10 @@
       "  } else if (uShape == 2) {",
       "    float d = min(abs(p.x - p.y), abs(p.x + p.y)) * 0.7071;",
       "    inside = step(d, 0.16) * step(max(abs(p.x), abs(p.y)), 1.0);",
+      "  } else if (uShape == 4) {",
+      "    float d = length(p);",
+      "    float dash = fract(atan(p.y, p.x) * 1.2732395447);",
+      "    inside = step(0.55, d) * step(d, 1.0) * step(0.5, dash);",
       "  } else {",
       "    float halfW = (1.0 - p.x) * 0.7;",
       "    inside = step(-0.1, p.x) * step(p.x, 1.0) * step(abs(p.y), halfW);",
@@ -4055,6 +4059,7 @@
         if (failed) { shape = 2; }
         else if (link.classList.contains("used")) { shape = 0; }
         else if (link.classList.contains("undeclared")) { shape = 1; }
+        else if (link.classList.contains("unreported")) { shape = 4; }
         /* Markers sit on the surface of the node sphere they belong to, not at its centre,
          * so they read as a mark on the node rather than a shape painted over it. */
         var last = arc.points.length - 1;
@@ -4352,6 +4357,8 @@
         if (ring) { ring.setAttribute("cx", fixed(mid.x)); ring.setAttribute("cy", fixed(mid.y)); }
         var box = link.querySelector(".box3");
         if (box) { box.setAttribute("x", fixed(mid.x - 6)); box.setAttribute("y", fixed(mid.y - 6)); }
+        var unreported = link.querySelector(".unreported3");
+        if (unreported) { unreported.setAttribute("cx", fixed(mid.x)); unreported.setAttribute("cy", fixed(mid.y)); }
         ordered.push({ node: link, z: tip.z - 0.5 });
       });
       /* Far to near, so a near thing is drawn over a far one; moving a node would drop its focus. */

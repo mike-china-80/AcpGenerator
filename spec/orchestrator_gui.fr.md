@@ -131,6 +131,7 @@ choisit un agent et un modèle par étape (R-OG-20).
 
 | Version | Date | Changement |
 | --- | --- | --- |
+| `v2.9.12` | 2027-01-01 | La demande de la version v2.9.12 : les délégations d'un run vibe sont enregistrées en direct depuis ses notifications ACP et reconstituées depuis ses transcripts de forme ACP, puis rapportées sur chaque surface servie — carte 2D, vue 3D, liste et analyse du run (R-OG-100, R-OG-64.6, R-OG-64.7, R-OG-64.8) ; le drapeau `reported`, la cascade de phrases et le cas 5 sont indexés sur l'ensemble déclaré `REPORTING_KINDS` plutôt que sur `claude` seul (R-OG-64.5, R-OG-68.6, R-OG-70.5, R-OG-77.2, R-OG-82.6, R-OG-86.4). |
 | `v2.9.11` | 2027-01-01 | Correctifs trouvés à l'usage de v2.9.10 : l'usage de Vibe est lu avec le plan connecté (R-OG-96.4), un fichier `VERSION` absent est créé (R-OG-24.5), un titre à trait d'union n'est pas un increment (R-OG-81.2), les étapes en lecture seule peuvent lire les profils de rôle (R-OG-24.4), et le fichier de décisions ne bloque jamais une livraison (R-OG-98.1). |
 | `v2.9.10` | 2026-12-31 | La demande de la version v2.9.10 : le bloc `acp-tasks` est décrit une fois avec un exemple littéral, la porte du plan-review lance l'analyseur et une étape s'arrête après 3 échecs identiques (R-OG-95, amende R-OG-81), l'usage vient d'une seule fonction avec une valeur ou une raison fermée partout (R-OG-96, amende R-OG-89), une livraison faite à la main est enregistrée (R-OG-97, amende R-OG-85), une étape en lecture seule ne bloque jamais la livraison (R-OG-98, amende R-OG-83), et une étape incertaine peut changer de modèle avec accusé (R-OG-99, amende R-OG-91.2). |
 | `v2.9.9` | 2026-12-31 | La demande de la version v2.9.9 : l'utilisation de Vibe est lue depuis le `/usage` de son propre CLI dans la forme non interactive mesurée d'abord, avec le `account/read` du serveur d'application comme repli dans la source, et la phrase de l'absence de lecture ne blame plus le CLI quand il porte `/usage` (amende R-OG-52.3, R-OG-89.1), les pages sondées portent une bannière d'attention quand le nombre de questions ouvertes d'un run passe de zéro (R-OG-92), et une carte Alertes par événement règle écran et son pour chacun des quatre événements (R-OG-93) ; les personas de mascotte et les actions distantes façon Telegram des forks WaveMascot ne sont délibérément pas portés (R-OG-94). |
@@ -2116,6 +2117,37 @@ rôle visé (developer, tester, itso, ux_analyst et d'autres). Cette section ame
   avec sa propre forme et sans estompage, et NE DOIT PAS se lire `declared, not used`. *Check* : un
   run factice sans rapport n'a aucun lien `unused` ; un run avec enregistrements garde les trois
   marquages.
+  Amendé en v2.9.12 par R-OG-100 : pour un run dont le type d'agent est dans `REPORTING_KINDS`
+  (R-OG-100.1), `declared, not reported for this run` SHALL être lu seulement quand aucun
+  enregistrement de délégation n'a été récupéré, en direct (R-OG-64.6) ou depuis le transcript
+  (R-OG-64.8) ; un type rapporteur n'a jamais la lecture « does not report delegations » du cas 5
+  de R-OG-77.2.
+- R-OG-64.6 Pendant qu'une étape vibe tourne, la console SHALL enregistrer chaque délégation depuis
+  les notifications ACP `session/update` `tool_call` et `tool_call_update` de l'outil `task`, une
+  `session/request_permission` portant le même `toolCallId` servant de démarrage de repli : le
+  run, la phase, qui a délégué, le rôle visé, l'heure et l'issue, où un statut `completed` se lit
+  répondu, un statut `failed` échoué, un refus de permission échoué, et un appel encore ouvert à la
+  fin de l'étape jamais répondu. Aucun prompt, `rawInput` ni texte de résultat NE SHALL être
+  enregistré (R-OG-100.4). *Check* : une session ACP bouchon émettant un appel répondu, un appel
+  échoué et un appel ouvert donne trois enregistrements avec les issues correspondantes et aucun de
+  leurs textes.
+  Une délégation vibe est un appel `agents.spawn` (`_meta.tool_name`, `kind` `think`,
+  `rawInput.agent` `generic`), lu comme un appel `task`, en direct comme en rattrapage. Son rôle est
+  le plus long identifiant de rôle formé de mots entiers du titre `Starting <nom>` (`-` lu `_`),
+  sinon le premier `agents/<id>.md` que nomme la tâche, sinon un assistant. Son statut `completed`
+  dit que le sous-agent a été lancé, ce que l'enregistrement lit comme répondu. *Check* : un appel
+  titré `Starting review-team-lead` enregistre `team_lead`.
+- R-OG-64.7 Le traqueur de délégations SHALL être branché pour chaque type d'agent de
+  `REPORTING_KINDS` (R-OG-100.1), pas seulement pour `claude` : chaque site de branchement SHALL lire
+  l'ensemble déclaré unique, afin que le traqueur et le drapeau `reported` de R-OG-70.5 ne
+  désaccordent jamais. *Check* : un run vibe ensemencé enregistre ses délégations exactement comme un
+  run claude ensemencé.
+- R-OG-64.8 Un run antérieur à l'enregistrement vibe en direct SHALL être reconstitué depuis ses
+  lignes de transcript de forme ACP (`dir` `in` pour les appels d'outil plus `dir` `out` pour les
+  résultats de permission), en émettant des enregistrements avec `source='transcript'`, de façon
+  idempotente et indexée sur le `toolCallId` ACP (R-OG-100.8), en sautant les lignes illisibles
+  (R-OG-100.6). *Check* : un transcript vibe ensemencé produit les mêmes enregistrements que le chemin
+  en direct, et une seconde lecture n'en ajoute aucun.
 
 ### 65. Trier les runs par colonne (R-OG-65)
 
@@ -2207,6 +2239,12 @@ La page d'un run montre les paires de rôles déclarées (R-OG-40) mais pas qui 
   personne) SHALL montrer une troisième phrase, disant que ce run a enregistré des délégations et
   qu'aucune n'a été faite, distincte de R-OG-68.3 et R-OG-68.4. *Check* : les trois phrases de
   R-OG-68.3, R-OG-68.4 et R-OG-68.5 sont des textes deux à deux distincts.
+- R-OG-68.6 Dans l'analyse d'un run, la lecture `reported` SHALL être indexée sur
+  `REPORTING_KINDS` (R-OG-100.1), et non sur `kind == "claude"` : un run vibe avec des
+  enregistrements SHALL les montrer (R-OG-68.2), un run vibe avec un transcript lisible SHALL
+  montrer les lignes du transcript (R-OG-68.3), et un run vibe sans l'un ni l'autre SHALL montrer
+  R-OG-68.4 ou R-OG-68.5, jamais la phrase du cas 5 de R-OG-77.2. *Check* : un run vibe ensemencé
+  prend chacune des trois phrases, et un run codex ensemencé garde la phrase du cas 5.
 
 ### 69. La vue 3D rejoue un run et le flux déclaré (R-OG-69)
 
@@ -2274,6 +2312,12 @@ marquage.
   la rend (2D, 3D, ou la section d'analyse de R-OG-68) : une seule fonction la dérive, pas une par
   renderer. *Check* : un seul lien ensemencé montre la phrase identique sur un rendu 2D et sur la
   section d'analyse.
+- R-OG-70.5 Le drapeau `reported` qui pilote la cascade de phrases et le marquage `unreported` SHALL
+  être indexé sur l'ensemble déclaré unique `REPORTING_KINDS` (R-OG-100.1), lu sur le site unique du
+  drapeau, dans le même commit que le branchement du traqueur de R-OG-64.7 ; un type hors de
+  l'ensemble SHALL garder le marquage `declared, not reported for this run` et le cas 5 de
+  R-OG-77.2. *Check* : un run vibe avec enregistrements montre zéro ligne `unreported` ; un run
+  codex les garde.
 
 ### 71. Choisir et ajouter un projet git cible depuis la page Lancer (R-OG-71)
 
@@ -2485,6 +2529,10 @@ Source : demande de la version v2.9.6, point 6. Cette section amende R-OG-70.1 e
   se lit `The phase <phase> is not a console step: the console records no delegation for it.` Un
   lien dont tous les enregistrements ont échoué SHALL NOT être marqué utilisé sans cet échec.
   *Check* : un run ensemencé par cas.
+  Amendé en v2.9.12 par R-OG-100 : le cas 5 SHALL s'appliquer seulement à un run dont le type
+  d'agent est hors de `REPORTING_KINDS` (R-OG-100.1) ; un run d'un type rapporteur sans
+  enregistrement récupéré reçoit le marquage `declared, not reported for this run` (R-OG-64.5) et sa
+  phrase de none-reported, jamais le cas 5.
 - R-OG-77.3 Le cas 4 SHALL s'appliquer seulement quand le run n'a aucun enregistrement de
   délégation, que l'étape n'a pas de transcript et que la tentative a commencé avant la première
   délégation enregistrée du magasin. Les tâches déclarées SHALL enregistrer les délégations comme
@@ -2651,6 +2699,12 @@ nommant aucun fichier de rôle. Cette section amende R-OG-64.1 et R-OG-68.
   R-OG-77.2 pour le rôle attendu.
 - R-OG-82.5 La page SHALL expliquer qu'un helper est un sous-agent générique, pas l'un des douze
   rôles. *Check* : la phrase explicative est servie.
+- R-OG-82.6 L'étiquetage helper de R-OG-82.1–82.4 SHALL s'appliquer inchangé aux enregistrements
+  venant de vibe, en direct (R-OG-64.6) ou reconstitués (R-OG-64.8) : un agent que la console ne
+  sait pas attribuer à un rôle SHALL être enregistré `target='helper'` avec `subagent_type=None`,
+  affiché `helper, type not recorded` (R-OG-100.7), et NE SHALL jamais compter comme délégation de
+  rôle (R-OG-82.4). *Check* : un enregistrement vibe nommant aucun rôle affiche
+  `helper, type not recorded` et le rôle attendu garde sa phrase R-OG-77.2.
 
 ### 83. Une livraison échouée marque le run et dit comment réessayer (R-OG-83)
 
@@ -2752,6 +2806,10 @@ section amende R-OG-63.4 et R-OG-84.
   carte 2D et la liste restent faisant autorité (R-OG-63.4, R-OG-69). *Check* : captures à 390, 1024
   et 1440 px, clair et sombre, lues ; glisser, molette, tactile et Lecture réels essayés via CDP ;
   tout ce qui n'est pas testé est marqué « non testé ».
+- R-OG-86.4 Lecture SHALL rejouer les délégations enregistrées pour un run vibe — en direct
+  (R-OG-64.6) ou reconstituées depuis le transcript (R-OG-64.8) — sur la même ligne de temps que les
+  tentatives, en lisant les heures de fin des enregistrements de délégation. *Check* : la lecture d'un
+  run vibe ensemencé allume un lien enregistré à sa phase.
 
 ### 87. La page d'une étape pagine ses transcriptions (R-OG-87)
 
@@ -3049,3 +3107,54 @@ incertaine. Cette section amende R-OG-91.2. Nouvelle en v2.9.10.
 - R-OG-99.2 R-OG-91.2 tient pour le reste : une étape en cours, une étape passée et une étape à
   tentative vivante DOIVENT être refusées avec une raison claire qui ne change rien. *Check* :
   chaque état est permis ou refusé comme indiqué.
+
+### 100. Les délégations Vibe sont enregistrées et rapportées (R-OG-100)
+
+Source : demande de la version v2.9.12. Dans un run vibe, chaque lien déclaré se lisait
+`declared, not reported for this run`, parce que le traqueur de délégations n'était branché que
+pour `claude` et que le drapeau `reported` codait en dur `kind == "claude"`. Cette section amende
+R-OG-64.5, R-OG-68, R-OG-70, R-OG-77.2 et R-OG-82. Nouvelle en v2.9.12.
+
+- R-OG-100.1 La console SHALL déclarer un seul ensemble `REPORTING_KINDS = ("claude", "vibe")` en
+  un seul endroit ; chaque site qui décide si l'agent d'un run rapporte des délégations — le
+  branchement du traqueur de R-OG-64.7, le drapeau `reported` de R-OG-70.5, la cascade de phrases,
+  le cas 5 de R-OG-77.2 et l'analyse de R-OG-68.6 — SHALL lire cet ensemble unique, et un type hors
+  de l'ensemble SHALL garder le comportement non-rapporteur. *Check* : chacun des cinq sites lit
+  l'ensemble déclaré ; ajouter un troisième type à l'ensemble change les cinq, et retirer `vibe` les
+  inverse.
+- R-OG-100.2 Un run dont le type d'agent est dans `REPORTING_KINDS` SHALL avoir ses délégations
+  enregistrées et rapportées sur chaque surface servie — carte 2D, vue 3D, liste et analyse du run :
+  un run vibe avec enregistrements SHALL montrer zéro ligne `unreported` et la phrase enregistrée,
+  et un run vibe sans enregistrement récupéré SHALL garder `declared, not reported for this run`
+  avec la phrase de none-reported, jamais le cas 5 de R-OG-77.2. *Check* : un run vibe ensemencé avec
+  enregistrements et un avec un transcript vide montrent les deux phrases, et aucun des deux ne
+  montre le cas 5.
+- R-OG-100.3 La phrase de raison d'un lien d'un run vibe SHALL être dérivée par la même fonction
+  unique que chaque autre lien (R-OG-70.4), identique à l'octet sur la carte 2D, la vue 3D, la liste
+  et l'analyse, et une ligne venant du transcript SHALL être marquée `read from the transcript`
+  (R-OG-64.3). *Check* : un lien vibe ensemencé montre la phrase identique sur les quatre surfaces
+  avec la marque de transcript.
+- R-OG-100.4 Aucun prompt, `rawInput` ni texte de résultat d'un appel d'outil vibe NE SHALL être
+  enregistré dans un enregistrement de délégation : le rôle SHALL être résolu seulement par la même
+  fonction d'identification que les autres types, et `subagent_type`, quand il est gardé, SHALL
+  être borné à 64 caractères. *Check* : une session bouchon dont l'appel d'outil porte un prompt
+  sentinelle produit un enregistrement ne contenant la sentinelle nulle part.
+  Vibe délègue par des appels `agents.spawn` (R-OG-64.6) : leur titre, et le `agents/<id>.md` que
+  nomme leur tâche, sont lus pour résoudre le rôle et ne sont pas enregistrés.
+- R-OG-100.5 Le schéma de l'enregistrement de délégation NE SHALL PAS changer : les enregistrements
+  vibe en direct et ceux reconstitués utilisent les champs existants, avec `source='transcript'`
+  marquant la reconstitution (R-OG-64.8). *Check* : les champs stockés d'un enregistrement vibe sont
+  exactement ceux d'un enregistrement claude plus la valeur de source.
+- R-OG-100.6 Les lignes illisibles d'un ancien transcript ACP SHALL être sautées sans interrompre
+  la reconstitution et sans enregistrer aucun fragment ; un run vibe garde
+  `declared, not reported for this run` seulement quand aucun enregistrement n'a été récupéré du tout,
+  jamais le cas 5. *Check* : un transcript mêlant lignes corrompues et lignes lisibles ne produit que
+  les enregistrements lisibles, et la reconstitution se termine.
+- R-OG-100.7 Une délégation vibe dont l'agent ne peut pas être attribué à un rôle SHALL être
+  enregistrée `target='helper'` avec `subagent_type=None`, affichée `helper, type not recorded`
+  (R-OG-82.2), et NE SHALL jamais compter comme délégation de rôle (R-OG-82.4). *Check* : un appel
+  bouchon ne nommant aucun rôle affiche `helper, type not recorded` et le rôle attendu garde sa
+  phrase R-OG-77.2.
+- R-OG-100.8 La reconstitution de R-OG-64.8 SHALL être idempotente, indexée sur le `toolCallId`
+  ACP : relire le même transcript NE SHALL ajouter aucun second enregistrement. *Check* : une seconde
+  lecture d'un transcript ensemencé laisse le nombre d'enregistrements inchangé.

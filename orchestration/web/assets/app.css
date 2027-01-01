@@ -2004,6 +2004,7 @@ ol.evidence li:target { outline: 2px solid currentColor; }
 .map-3d.gl-live .flow-3d .arc3,
 .map-3d.gl-live .flow-3d .end3,
 .map-3d.gl-live .flow-3d .ring3,
+.map-3d.gl-live .flow-3d .unreported3,
 .map-3d.gl-live .flow-3d .box3 { opacity: 0; }
 .flow-3d:active { cursor: grabbing; }
 .flow-3d[hidden] { display: none !important; }
@@ -2032,7 +2033,7 @@ ol.evidence li:target { outline: 2px solid currentColor; }
 .flow-3d .arc3.d4, .flow-3d .end3.d4 { stroke: color-mix(in srgb, var(--link) 72%, var(--paper)); }
 .flow-3d .arc3.d5, .flow-3d .end3.d5 { stroke: color-mix(in srgb, var(--link) 58%, var(--paper)); }
 .flow-3d .link3.unused { opacity: 0.45; }
-.flow-3d .link3 .ring3, .flow-3d .link3 .box3 { fill: none; stroke: var(--link, currentColor); stroke-width: 2; }
+.flow-3d .link3 .ring3, .flow-3d .link3 .box3, .flow-3d .link3 .unreported3 { fill: none; stroke: var(--link, currentColor); stroke-width: 2; }
 .flow-3d .labels3 text { fill: var(--ink); stroke: var(--paper); stroke-width: 3; stroke-linejoin: round;
   paint-order: stroke; font-size: 13px; pointer-events: none; }
 .flow-3d .labels3 .phase3 { font-weight: 600; }

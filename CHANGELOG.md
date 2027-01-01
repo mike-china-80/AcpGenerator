@@ -11,6 +11,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 > Read with: `spec/orchestrator_gui.md`, the working specification of the
 > orchestrator web interface whose `R-OG-*` clauses land in this release.
 
+### Fixed (v2.9.12)
+
+- Vibe delegations are `agents.spawn` calls, not `task` calls: the role is read from the call's
+  title or task, so the map names who was consulted (`R-OG-64.6`).
+- A vibe run's delegations are recorded live from its ACP `tool_call`/`tool_call_update`
+  notifications of the task tool and backfilled from its ACP-shaped transcripts, so the run
+  map, list and analysis say who was really consulted instead of `declared, not reported for
+  this run` (`R-OG-100`, `R-OG-64.6`, `R-OG-64.8`).
+- The `reported` flag, the reason-sentence cascade and case 5 are keyed off the one declared
+  `REPORTING_KINDS` set instead of `claude` alone; only kinds without a reporting channel
+  keep the `unreported` marking (`R-OG-64.5`, `R-OG-64.7`).
+
 ### Fixed (v2.9.11)
 
 - The map no longer shows every link as `declared, not used` for a run whose agent reports no

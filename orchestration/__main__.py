@@ -598,9 +598,10 @@ def _task_turn(directory, run, attempt_id, kind, path, prompt, label, reasons, m
     database = tracker = None
     try:
         with backend(path, **arguments) as agent:
-            if kind == "claude":
-                # `R-OG-77.3`: a declared task's delegations are recorded like a step's.
-                # This runs in a worker thread, so it takes its own connection.
+            if kind in delegations_module.REPORTING_KINDS:
+                # `R-OG-64.7` / `R-OG-77.3`: a declared task's delegations are recorded like a
+                # step's, for every kind in the one declared set. This runs in a worker thread,
+                # so it takes its own connection.
                 database = sqlite3.connect(directory / "state.sqlite3", timeout=5)
                 tracker = delegations_module.step_tracker(
                     database, run["id"], "implement", flowmap_module.profile_ids(path))
@@ -752,8 +753,9 @@ def execute_step(store, workspace, run, step, attempt_id, operator_answers=None)
                 kind=WORKER_KINDS[kind],
             )
             tracker = None
-            if kind == "claude":
-                # `R-OG-64.1`: each delegation the agent reports is recorded as it ends.
+            if kind in delegations_module.REPORTING_KINDS:
+                # `R-OG-64.1` / `R-OG-64.7`: each delegation the agent reports is recorded as it
+                # ends, for every kind in the one declared set.
                 tracker = delegations_module.step_tracker(
                     store.db, run_id, step["name"], flowmap_module.profile_ids(workspace))
                 agent.on_message = tracker.feed

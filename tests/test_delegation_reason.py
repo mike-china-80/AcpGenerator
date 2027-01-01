@@ -5,6 +5,7 @@ own outcome and source - nothing new is stored, and every caller reads the same 
 """
 
 import inspect
+import json
 import re
 import sys
 import unittest
@@ -52,6 +53,20 @@ class FixedSentenceSetTests(unittest.TestCase):
                 produced.add(server.explain_difference(classification, outcome, "recorded"))
         produced.add(server.NO_RECORDED_REASON)
         self.assertEqual(len(produced), 2 * len(delegations.OUTCOMES) + 1)
+
+    def test_a_transcript_sourced_record_reads_the_same_fixed_sentence(self):
+        """R-OG-100.3: the source only says where the record came from; the sentence is
+        the one function's own, identical to the recorded source's (`R-OG-70.4`)."""
+
+        for classification in ("used", "undeclared"):
+            for outcome in delegations.OUTCOMES:
+                with self.subTest(classification=classification, outcome=outcome):
+                    self.assertEqual(
+                        server.explain_difference(classification, outcome, "transcript"),
+                        server.explain_difference(classification, outcome, "recorded"))
+                    self.assertEqual(
+                        server.explain_difference(classification, outcome, "transcript"),
+                        server.DIFFERENCE_SENTENCES[(classification, outcome)])
 
 
 class NoRecordedReasonTests(unittest.TestCase):
@@ -171,6 +186,65 @@ class WiredIntoEveryRendererTests(unittest.TestCase):
 
         _status, _headers, body = self.running.get("/map")
         self.assertNotIn(self.expected, body)
+
+
+SECRET = "SECRET-PROMPT-TEXT-DO-NOT-STORE"
+
+
+def acp_transcript_lines():
+    """One answered `task` delegation (implement, team_lead to developer), ACP-shaped."""
+
+    def line(update, seq):
+        return {"ts": f"2026-12-18T09:00:0{seq}+00:00", "seq": seq, "dir": "in",
+                "jsonrpc": "2.0", "method": "session/update",
+                "params": {"sessionId": "s", "update": update}}
+
+    return [
+        line({"sessionUpdate": "tool_call", "toolCallId": "tc1", "kind": "task", "status": "pending",
+              "rawInput": {"agent": "developer", "prompt": f"Read agents/developer.md. {SECRET}"}}, 1),
+        line({"sessionUpdate": "tool_call_update", "toolCallId": "tc1", "status": "completed"}, 2),
+    ]
+
+
+class VibeTranscriptSentenceTests(unittest.TestCase):
+    """R-OG-100.3: a vibe run read back from its ACP transcript shows the one reason sentence,
+    byte-identical on the 2D map, the 3D view, the list and the analysis, marked as transcript-sourced.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        server.load_flow(REPO_ROOT)
+        cls.running = fixtures.RunningServer(runs=1, running=True, questions=False)
+        cls.run_id = cls.running.run_ids[0]  # the seeded run is a vibe run
+        path = cls.running.root / "transcripts" / cls.run_id / "implement"
+        path.mkdir(parents=True, exist_ok=True)
+        (path / "1.jsonl").write_text(
+            "\n".join(json.dumps(line) for line in acp_transcript_lines()) + "\n", encoding="utf-8")
+        cls.expected = server.explain_difference("used", "answered", "transcript")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.running.close()
+
+    def test_all_four_surfaces_show_the_identical_sentence_and_the_transcript_mark(self):
+        _status, _headers, body = self.running.get(f"/map?run={self.run_id}")
+        self.assertIn('data-source="transcript"', body)
+        self.assertIn("Read from the transcript", body)
+        escaped = server._escape(self.expected)
+        number = next(r["n"] for r in server.FLOW["flow"]["rows"]
+                      if (r["phase"], r["from"], r["to"]) == ("implement", "team_lead", "developer"))
+        flat = body.split('id="map-2d">', 1)[1].split('id="map-3d">', 1)[0]
+        solid = body.split('id="map-3d">', 1)[1].split('id="flow-list"', 1)[0]
+        listing = body.split('id="flow-list"', 1)[1]
+        for surface, pattern in ((flat, rf'<g class="link [^>]*data-link="{number}".*?</g>'),
+                                 (solid, rf'<g class="link3 [^>]*data-link="{number}".*?</g>'),
+                                 (listing, rf'<tr [^>]*data-link="{number}".*?</tr>')):
+            self.assertIn(escaped, re.search(pattern, surface, re.S).group(0))
+        _status, _headers, run_page = self.running.get(f"/runs/{self.run_id}")
+        section = run_page.split('<section class="card card-analysis"', 1)[1]
+        self.assertIn(f'<td data-field="analysis-why">{escaped}</td>', section)
+        for page in (body, run_page):
+            self.assertNotIn(SECRET, page)
 
 
 if __name__ == "__main__":
