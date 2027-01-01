@@ -229,3 +229,109 @@ Review attempt 6 (HEAD f8687a7, read-only) REJECT: blocking defects D1-D3 persis
 
 - Question: With D1-D3 unresolved and the suite unexecuted in phase dev, should validate return ok=true with remaining non-empty, or ok=false?
   Answer: No to ok=true (team_lead, recorded in docs/tasks/run-670925b03f80-decisions.md, validate attempt 1): the validate contract returns ok=false for unresolved blockers or missing mandatory evidence; per R-A-55 a non-empty remaining forces failed status and reopens implement, per R-A-56 dev acceptance-with-reservations never closes a result listing remaining increments. Return ok=false with remaining = [console-owned orchestration/ implementation E1-E12, PINS re-pin + spec-gate/ITSO re-issue at the new blobs].
+
+- **Full-suite gate.** the full suite is red on the integrated branch (shard 1, shard 2, shard 3, shard 5, shard 6, shard 7, shard 8, shard 9, shard 10, shard 11, shard 14, shard 16, shard 17, shard 18, shard 19, shard 20). Phase dev.
+
+## Review step record, attempt 7 (phase dev, rule 10: nothing blocks; record only)
+
+- Review attempt 7, read-only, HEAD `d5d9ffd`, recorded in
+  `docs/plans/run-670925b03f80-review-7.md`. Tester subagent (`tester`,
+  `agents/tester.md`, child `tester_review_3_9_12_at7`) returned TESTER-VERDICT
+  REJECT; ITSO subagent (`itso`, `agents/itso.md`, child `itso_review_3_9_12_at7`)
+  returned APPROVE-WITH-RESERVATIONS at 2027-01-01T05:45:27Z, void at the new blobs
+  (clean secrets/PII/dependency scan, no KEV match in the pinned closure).
+- The working tree is unchanged in substance since attempt 6: blocking defects D1
+  (console-owned `orchestration/` implementation E1-E12 still absent — 0 hits for
+  `REPORTING_KINDS`/`identify_acp`, `kind == "claude"` still at
+  `__main__.py:594/:601/:743/:755` and `server.py:3822`, so all vibe plants are red
+  by construction), D2 (`PINS` still not re-pinned after the P1-spec write; pair
+  `MOVED`: `cf459fd8…`/3037, `b7825f38…`/3152 vs pin `5633986…`), D3
+  (`docs/tasks/v2.9.12.md:63-65` still claims a re-pin commit that is not in the
+  tree) all persist, independently re-measured by the primary thread and the tester.
+- Declared increments P1-spec / P2-tests / P3-docs verified present and well-formed
+  (v2.9.12 first row EN:123 / FR:134; §100 R-OG-100.1–.8 with RFC 2119 + `*Check:*` in
+  both files; six P2 modules incl. `test_vibe_delegations.py` 351 lines; the deliberate
+  expectation change at `test_delegations.py:415-418`; `CHANGELOG.md:14`).
+- Choice taken (prudent reversible option): fail the review (ok=false) and return
+  D1-D3 to implement; no operator question posed (phase dev, no open decision here).
+- Missing evidence recorded: full suite not executed in the review environment
+  (`python` denied by the approval callback; `.venv` is a Windows venv); spec-gate
+  re-run and ITSO verdict re-issue at the new blobs owed before the next landing;
+  3D rendering Not Tested.
+
+- **Full-suite gate.** the full suite is red on the integrated branch (shard 1, shard 2, shard 3, shard 5, shard 6, shard 7, shard 8, shard 9, shard 10, shard 11, shard 14, shard 16, shard 17, shard 18, shard 19, shard 20). Phase dev.
+
+## Review step record, attempt 8 (phase dev, rule 10: nothing blocks; record only)
+
+- Review attempt 8, read-only, HEAD `d5d9ffd`, recorded in
+  `docs/plans/run-670925b03f80-review-8.md`. Tester subagent (`tester`,
+  `agents/tester.md`, child `tester_review_3_9_12_at8`) returned TESTER-VERDICT
+  REJECT; ITSO subagent (`itso`, `agents/itso.md`, child `itso_review_3_9_12_at8`)
+  returned REJECT for the commit at 2027-01-01T05:54:19Z, void at the new blobs
+  (clean secrets/PII/dependency scan, no KEV match in the pinned closure; pytest
+  CVE-2025-71176 not applicable, locked 9.2.0).
+- The working tree is unchanged in substance since attempt 7: blocking defects D1
+  (console-owned `orchestration/` implementation E1-E12 still absent — 0 hits for
+  `REPORTING_KINDS`/`identify_acp` in `delegations.py`/`__main__.py`/`backends.py`/
+  `web/server.py`, `kind == "claude"` still at `__main__.py:594/:601/:743/:755` and
+  `server.py:3822`, `VibeAcp` at `backends.py:1028` has no `on_message`, so all vibe
+  plants are red by construction), D2 (`PINS` still not re-pinned after the P1-spec
+  write; pair `MOVED`: `cf459fd8…`/3037, `b7825f38…`/3152 vs pin `5633986…` with
+  `dd6baab0…`/2945, `17797ada…`/3051), D3 (`docs/tasks/v2.9.12.md:63-65` still claims
+  a re-pin commit that is not in the tree) all persist, independently re-measured
+  by the primary thread, the tester and the ITSO.
+- Declared increments P1-spec / P2-tests / P3-docs verified present and well-formed
+  (v2.9.12 first row EN:123 / FR:134; §100 R-OG-100.1–.8 with RFC 2119 + `*Check:*` in
+  both files; six P2 modules incl. `test_vibe_delegations.py` 351 lines; the deliberate
+  expectation change at `test_delegations.py:415-418`; `CHANGELOG.md:14`).
+- Choice taken (prudent reversible option): fail the review (ok=false) and return
+  D1-D3 to implement; no operator question posed (phase dev, no open decision here).
+- Missing evidence recorded: full suite not executed in the review environment
+  (`python` denied by the approval callback; `.venv` is a Windows venv); sole-ness
+  of the `test_delegations.py:415` expectation change vs main not verifiable here;
+  spec-gate re-run and ITSO verdict re-issue at the new blobs owed before the next
+  landing; 3D rendering Not Tested.
+
+- **Full-suite gate.** the full suite is red on the integrated branch (shard 1, shard 2, shard 3, shard 5, shard 6, shard 7, shard 8, shard 9, shard 10, shard 11, shard 14, shard 16, shard 17, shard 18, shard 19, shard 20). Phase dev.
+
+- **Full-suite gate.** the full suite is red on the integrated branch (shard 1, shard 2, shard 3, shard 5, shard 6, shard 7, shard 8, shard 9, shard 10, shard 11, shard 14, shard 16, shard 17, shard 18, shard 19, shard 20). Phase dev.
+
+## Review step record, attempt 9 (phase dev, rule 10: nothing blocks; record only)
+
+- Review attempt 9, read-only, HEAD `d5d9ffd`, recorded in
+  `docs/plans/run-670925b03f80-review-9.md`. Tester subagent (`tester`,
+  `agents/tester.md`, child `tester_review_3_9_12_at9`) returned
+  APPROVE-WITH-RESERVATIONS on the committed increments; ITSO subagent (`itso`,
+  `agents/itso.md`, child `itso_review_3_9_12_at9`) returned REJECT for the commit at
+  HEAD `d5d9ffd`, void at the new blobs (clean secrets/PII/dependency scan, no KEV
+  match in the pinned closure; pytest CVE-2025-71176 not applicable, locked 9.2.0).
+- The working tree is unchanged in substance since attempt 8: blocking defects D1
+  (console-owned `orchestration/` implementation E1-E12 still absent — 0 hits for
+  `REPORTING_KINDS`/`identify_acp`, `kind == "claude"` still at
+  `__main__.py:594/:601/:743/:755` and `server.py:3822`, `VibeAcp` at `backends.py:1028`
+  has no `on_message`, so all vibe plants are red by construction), D2 (`PINS` still
+  not re-pinned after the P1-spec write; pair `MOVED`: `cf459fd8…`/3037,
+  `b7825f38…`/3152 vs pin `dd6baab0…`/2945, `17797ada…`/3051 at `5633986`), D3
+  (`docs/tasks/v2.9.12.md:63-65` still claims a re-pin commit that is not in the tree)
+  all persist, independently re-measured by the primary thread, the tester and the ITSO.
+- Declared increments P1-spec / P2-tests / P3-docs verified present and well-formed
+  (v2.9.12 first row EN:123 / FR:134; §100 R-OG-100.1–.8 with RFC 2119 + `*Check:*` in
+  both files; six P2 modules incl. `test_vibe_delegations.py` 351 lines; the deliberate
+  expectation change at `test_delegations.py:415-418` is the only modified expectation
+  vs main; `CHANGELOG.md:14`).
+- Choice taken (prudent reversible option): fail the review (ok=false) and return
+  D1-D3 to implement; no operator question posed (phase dev, no open decision here).
+- Missing evidence recorded: full suite not executed in the review environment
+  (`python` denied by the approval callback; `.venv` is a Windows venv); spec-gate
+  re-run and ITSO verdict re-issue at the new blobs owed before the next landing;
+  plant reddening and 3D rendering Not Tested.
+- The git commit of this record was denied by the approval callback, so the
+  attempt-9 record (`docs/plans/run-670925b03f80-review-9.md` and this appendix)
+  stays uncommitted in the working tree, as in earlier attempts.
+
+- **Full-suite gate.** the full suite is red on the integrated branch (shard 1, shard 2, shard 3, shard 5, shard 6, shard 7, shard 8, shard 9, shard 10, shard 11, shard 14, shard 16, shard 17, shard 18, shard 19, shard 20). Phase dev.
+
+## Reservation accepted by the console: review
+
+Accepted in dev with reservations after 2 returns:
+Review attempt 9 (read-only, HEAD d5d9ffd): P1-spec/P2-tests/P3-docs present and well-formed (v2.9.12 first row EN:123/FR:134, §100 R-OG-100.1-.8 both files, six test modules, single deliberate expectation change at test_delegations.py:415-418, CHANGELOG:14). Blocking: D1 console-owned orchestration/ implementation E1-E12 absent (0 files under orchestration/, no REPORTING_KINDS/identify_acp, kind=="claude" still at __main__.py:594/601/743/755 and server.py:3822, VibeAcp has no on_message — vibe plants red by construction); D2 PINS not re-pinned, pair MOVED (cf459fd8/3037, b7825f38/3152 vs pin dd6baab0/2945, 17797ada/3051 at 5633986); D3 task note v2.9.12.md:63-65 claims a re-pin commit not in the tree. Tester APPROVE-WITH-RESERVATIONS on increments; ITSO REJECT for the commit (clean secrets/PII/dependency scan, no KEV match). Missing evidence: full suite not run (python denied, Windows venv), plant reddening and 3D Not Tested, spec-gate/ITSO re-issue at new blobs owed. Phase dev: recorded as reservations, no operator question; fixable defects still fail review, D1-D3 returned to implement. Records in docs/plans/run-670925b03f80-review-9.md + decisions appendix; commit denied by approval callback, left uncommitted in working tree.
