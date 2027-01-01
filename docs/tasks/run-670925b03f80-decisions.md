@@ -115,7 +115,46 @@ Reservations (open findings with owner and reopen condition; non-blocking per ru
 
 - **Full-suite gate.** the full suite is red on the integrated branch (shard 1, shard 2, shard 3, shard 5, shard 6, shard 7, shard 8, shard 9, shard 10, shard 11, shard 14, shard 16, shard 17, shard 18, shard 19, shard 20). Phase dev.
 
+## Validate step record, attempt 1 (phase dev; read-only validation)
+
+- Validate attempt 1, read-only, HEAD `6b5c841`, recorded by the validate step. An
+  independent tester subagent (`tester`, `agents/tester.md`, child
+  `tester_validate_3_9_12`) returned TESTER-VALIDATE: REJECT — D1-D3 persist unchanged:
+  console-owned `orchestration/` implementation E1-E12 absent (REPORTING_KINDS /
+  identify_acp = 0 hits in delegations.py, __main__.py, backends.py, server.py;
+  `kind == "claude"` still at __main__.py:594/:601/:743/:755 and server.py:3822; no
+  `uShape == 4`; no `unreported3`), so all vibe plants are red by construction; PINS
+  still pins `5633986…` while the pair on disk is `cf459fd8…`/3037, `b7825f38…`/3152
+  (MOVED, no re-pin commit in `git log -- orchestration/pins.py`); task note
+  `docs/tasks/v2.9.12.md` (~line 65) still claims an absent re-pin commit. Passing
+  criteria: identical `v2.9.12` first row EN:123 / FR:134 (R-OG-25); §100 R-OG-100.1–.8
+  with RFC 2119 + `*Check:*` in both files; all amendments present; six P2 test modules
+  incl. new `tests/test_vibe_delegations.py` (351 lines); the single deliberate
+  expectation change at `tests/test_delegations.py:415-418` is the only one; task note,
+  release note and `CHANGELOG.md:14` `### Fixed (v2.9.12)` present. Missing evidence
+  (stated, not estimated): full suite not executed (`python` denied by the approval
+  callback); spec-gate re-run and ITSO verdict re-issue at the new blobs owed; 3D
+  rendering Not Tested.
+- Question to the Project Lead (`team_lead`, `agents/team_lead.md`, child
+  `team_lead_validate_3_9_12`): with D1-D3 unresolved and the suite unexecuted in dev,
+  should validate return ok=true with `remaining` non-empty, or ok=false? Answer: **No
+  to ok=true** — the validate contract returns ok=false for unresolved blockers or
+  missing mandatory evidence; per R-A-55 (`with_remaining` forces failed status while
+  `remaining` is non-empty) the non-empty `remaining` list alone sends the console back
+  to implement, and per R-A-56 dev acceptance-with-reservations never closes a result
+  that lists remaining increments. Choice taken: ok=false with `remaining` =
+  ["console-owned orchestration/ implementation E1-E12", "PINS re-pin + spec-gate/ITSO
+  re-issue at the new blobs"]. No operator question posed (phase dev, no open decision
+  here).
+- This record is committed on the task branch if the approval callback allows git;
+  when it denies git (as in earlier runs), the record stays in the working tree.
+
 ## Reservation accepted by the console: review
 
 Accepted in dev with reservations after 2 returns:
 Review attempt 3 (HEAD 5bb9628): REJECT. Blocking defects D1-D3 persist unchanged - console-owned orchestration/ implementation E1-E12 absent (all vibe plants red by construction), PINS not re-pinned after the spec write (pair MOVED: cf459fd8/3037, b7825f38/3152 vs pin 5633986), task note claims an absent re-pin commit. Tester subagent REJECT (P1-spec pass as written, P2-tests not accepted, P3-docs accepted with D3); ITSO subagent APPROVE-WITH-RESERVATIONS void at the new blobs (clean secrets/PII/dependency scan, no KEV match). Missing evidence: suite not executed (python denied), spec-gate/ITSO re-issue at new blobs owed. Records written to docs/plans/run-670925b03f80-review-3.md and the decisions file; commit denied by the approval callback, records left uncommitted in the working tree.
+
+## Questions to the Project Lead: validate
+
+- Question: With D1-D3 unresolved and the suite unexecuted in phase dev, should validate return ok=true with remaining non-empty, or ok=false?
+  Answer: No to ok=true (team_lead): the validate contract returns ok=false for unresolved blockers or missing mandatory evidence; per R-A-55 a non-empty remaining list forces failed status and reopens implement, and per R-A-56 dev acceptance-with-reservations never closes a result listing remaining increments. Return ok=false with remaining = [console-owned orchestration/ implementation E1-E12, PINS re-pin + spec-gate/ITSO re-issue at the new blobs].
