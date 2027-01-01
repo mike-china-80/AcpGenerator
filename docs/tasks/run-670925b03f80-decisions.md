@@ -1038,3 +1038,8 @@ can fix still fails review; the dev "suite red as reservation" note does not clo
   Answer: REJECT — P1 PASS (content)/Fail (procedure), P2 PASS as written (suite Not Tested, plants statically red), P3 PASS; D1 and D2 CONFIRMED blocking by re-measurement.
 - Question: ITSO subagent security review of the diff (role itso, agents/itso.md, child itso_review_3_9_12_at24)
   Answer: APPROVE-WITH-RESERVATIONS bound to EN cf459fd8…/3037 + FR b7825f38…/3152, void at any new blob; nothing security-blocking (secrets/PII clean, no new sink, CVE-2026-133949 not in KEV as of 2027-01-01); reservations R-ITS-1 (pip 26.2.1 CVE-2026-133949 non-KEV dev) and R-ITS-2 (re-pin + verdict re-issue owed).
+
+## Reservation accepted by the console: review
+
+Accepted in dev with reservations after 2 returns:
+Review attempt 24 (read-only) at HEAD 911ab48: declared increments P1-spec/P2-tests/P3-docs verified present and well-formed (tester: P1 pass content, P2 pass as written, P3 pass; ITSO: approve-with-reservations at blobs cf459fd8…/3037 + b7825f38…/3152, secrets clean, no KEV, nothing security-blocking), but two fixable defects still fail review: D1 console-owned orchestration/ E1-E12 entirely absent (no REPORTING_KINDS/identify_acp, kind=="claude" hard-coded at __main__.py:594/601/743/755 and server.py:3822, no VibeAcp.on_message, no 3D unreported ring; suite red on 16 shards, Not Tested here because python is denied), and D2 spec pair MOVED vs pins.py at 5633986 with no re-pin commit (verdicts void at new blobs). ok=false, remaining=[D1, D2] for implement; records in docs/plans/run-670925b03f80-review-24.md + decisions appendix, left uncommitted (git denied by approval callback). Phase dev: no operator question.
