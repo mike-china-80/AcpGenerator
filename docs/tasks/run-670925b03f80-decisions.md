@@ -224,3 +224,8 @@ Review attempt 3 (HEAD 5bb9628): REJECT. Blocking defects D1-D3 persist unchange
 
 Accepted in dev with reservations after 2 returns:
 Review attempt 6 (HEAD f8687a7, read-only) REJECT: blocking defects D1-D3 persist — console-owned orchestration/ implementation E1-E12 absent (all vibe plants red by construction), PINS not re-pinned after the P1-spec write (pair MOVED: cf459fd8/3037, b7825f38/3152 vs pin 5633986), task note claims an absent re-pin commit. Declared increments P1-spec/P2-tests/P3-docs verified present and well-formed; tester ACCEPT on the scoped increments, ITSO APPROVE-WITH-RESERVATIONS void at the new blobs (clean secrets/PII/dependency scan, no KEV match). Missing evidence: suite not executed (python denied), spec-gate/ITSO re-issue at new blobs owed, 3D rendering Not Tested. Records in docs/plans/run-670925b03f80-review-6.md and the decisions file; commit denied by the approval callback, records left uncommitted in the working tree.
+
+## Questions to the Project Lead: validate
+
+- Question: With D1-D3 unresolved and the suite unexecuted in phase dev, should validate return ok=true with remaining non-empty, or ok=false?
+  Answer: No to ok=true (team_lead, recorded in docs/tasks/run-670925b03f80-decisions.md, validate attempt 1): the validate contract returns ok=false for unresolved blockers or missing mandatory evidence; per R-A-55 a non-empty remaining forces failed status and reopens implement, per R-A-56 dev acceptance-with-reservations never closes a result listing remaining increments. Return ok=false with remaining = [console-owned orchestration/ implementation E1-E12, PINS re-pin + spec-gate/ITSO re-issue at the new blobs].
