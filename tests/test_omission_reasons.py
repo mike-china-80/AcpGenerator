@@ -99,8 +99,13 @@ class Cases(unittest.TestCase):
             cls.runs["helper"] = seed_run(store, passed=("plan", "implement"))
             delegations.record(store.db, cls.runs["helper"], "implement", "team_lead", "helper",
                                FIRST_RECORD, "answered", subagent_type="general-purpose")
+            # A vibe run that reports nothing: never case 5 (`R-OG-77.2`, amended v2.9.12).
+            cls.runs["vibe-silent"] = seed_run(store, kind="vibe", passed=("plan", "implement"))
+            # A vibe run whose failed delegation is recovered from its ACP transcript (`R-OG-64.8`).
+            cls.runs["vibe-transcript"] = seed_run(store, kind="vibe", passed=("plan", "implement"))
         finally:
             store.close()
+        cls.write_acp_transcript(cls.runs["vibe-transcript"])
         cls.decisions = cls.project / "docs" / "tasks" / f"run-{cls.runs['impact']}-decisions.md"
         cls.decisions.write_text(
             "# Decisions\n"
@@ -114,6 +119,24 @@ class Cases(unittest.TestCase):
     def tearDownClass(cls):
         cls.running.close()
         cls.directory.cleanup()
+
+    @classmethod
+    def write_acp_transcript(cls, run_id):
+        """One failed `task` delegation (implement, team_lead to developer), ACP-shaped."""
+
+        def line(update, seq):
+            return {"ts": f"2026-12-20T09:30:0{seq}+00:00", "seq": seq, "dir": "in",
+                    "jsonrpc": "2.0", "method": "session/update",
+                    "params": {"sessionId": "s", "update": update}}
+
+        lines = [
+            line({"sessionUpdate": "tool_call", "toolCallId": "tc1", "kind": "task",
+                  "status": "pending", "rawInput": {"agent": "developer"}}, 1),
+            line({"sessionUpdate": "tool_call_update", "toolCallId": "tc1", "status": "failed"}, 2),
+        ]
+        path = cls.running.root / "transcripts" / run_id / "implement"
+        path.mkdir(parents=True, exist_ok=True)
+        (path / "1.jsonl").write_text("\n".join(json.dumps(l) for l in lines) + "\n", encoding="utf-8")
 
     def page(self, path):
         status, _headers, body = self.running.get(path)
@@ -184,6 +207,20 @@ class Cases(unittest.TestCase):
     def test_an_agent_that_reports_nothing_is_named(self):
         self.surfaces("silent", link("implement", "team_lead", "developer"),
                       "The agent codex does not report delegations.")
+
+    def test_a_vibe_run_that_reports_nothing_is_never_told_it_does_not_report(self):
+        """R-OG-77.2 case 5 amended in v2.9.12: case 5 applies only outside `REPORTING_KINDS`;
+        a vibe run with no recovered record gets the none-reported reading, never case 5."""
+
+        body = self.surfaces("vibe-silent", link("implement", "team_lead", "developer"),
+                             "The step implement passed with no delegation reported.")
+        self.assertNotIn("does not report delegations", body)
+
+    def test_a_vibe_run_reads_a_failed_delegation_back_from_its_acp_transcript(self):
+        """R-OG-64.8: the transcript-sourced failed delegation drives case 2 on every surface."""
+
+        self.surfaces("vibe-transcript", link("implement", "team_lead", "developer"),
+                      "The delegation to developer was made but failed (failed).")
 
     def test_a_passed_step_with_no_delegation_and_a_newer_run_is_not_predating(self):
         body = self.surfaces("passed", link("implement", "team_lead", "developer"),

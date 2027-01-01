@@ -251,6 +251,61 @@ class WebGL2SceneTests(unittest.TestCase):
                 self.assertNotIn(forbidden, self.script)
 
 
+class UnreportedDashedRingTests(unittest.TestCase):
+    """R-UI-3.9.12-1: the `unreported` marking is drawn by BOTH 3D renderers - the SVG fallback
+    element and the WebGL billboard - like the 2D map's dashed ring the shared legend promises.
+    """
+
+    FLOW3 = {"phases": ["plan"], "roles": ["team_lead", "developer"], "rows": [
+        {"n": 1, "phase": "plan", "from": "team_lead", "to": "developer", "kind": "assigns",
+         "source": "AGENTS.md"}]}
+
+    @classmethod
+    def setUpClass(cls):
+        assets = REPO_ROOT / "orchestration" / "web" / "assets"
+        cls.script = (assets / "app.js").read_text(encoding="utf-8")
+        cls.css = (assets / "app.css").read_text(encoding="utf-8")
+
+    def test_the_svg_fallback_draws_the_dashed_ring_on_the_unreported_link(self):
+        marked = server.map_3d(self.FLOW3, {1: "unreported"})
+        group = re.search(r'<g class="link3 [^"]*unreported[^"]*"[^>]*>.*?</g>', marked, re.S).group(0)
+        self.assertIn('class="unreported3"', group)
+        self.assertIn('stroke-dasharray="2 3"', group)
+        self.assertIn("declared, not reported for this run", group)
+        self.assertNotIn("unreported3", server.map_3d(self.FLOW3))
+        self.assertNotIn("unreported3", server.map_3d(self.FLOW3, {1: "unused"}))
+        self.assertNotIn("unreported3", server.map_3d(self.FLOW3, {1: "used"}))
+
+    def test_the_webgl_billboard_shader_has_a_dashed_ring_shape(self):
+        bill = self.script[self.script.index("var BILL_FS"):self.script.index("var glInit")]
+        self.assertIn("uShape == 4", bill)
+        self.assertIn("fract", bill, "the dashed ring dashes along its circumference")
+
+    def test_the_webgl_dispatch_sends_unreported_links_to_that_shape(self):
+        dispatch = self.script[self.script.index("var shape = -1;"):]
+        self.assertIn('link.classList.contains("unreported")', dispatch)
+        self.assertLess(dispatch.index('classList.contains("used")'),
+                        dispatch.index('classList.contains("unreported")'))
+
+    def test_the_svg_painter_repositions_the_ring_like_the_other_marks(self):
+        self.assertIn('querySelector(".unreported3")', self.script)
+
+    def test_the_stylesheet_styles_the_ring_and_hides_it_when_gl_is_live(self):
+        self.assertIn(".flow-3d .link3 .unreported3", self.css)
+        self.assertIn(".map-3d.gl-live .flow-3d .unreported3", self.css)
+
+    def test_a_served_run_that_reports_nothing_shows_the_ring_in_the_3d_markup(self):
+        running = fixtures.RunningServer(runs=2, running=True, questions=False)
+        try:
+            codex = running.run_ids[1]  # the seeded non-vibe run
+            _status, _headers, body = running.get(f"/map?run={codex}")
+            solid = body.split('id="map-3d">', 1)[1].split('id="flow-list"', 1)[0]
+            self.assertIn('class="link3 kind-assigns unreported"', solid)
+            self.assertIn('class="unreported3"', solid)
+        finally:
+            running.close()
+
+
 class ScriptCompositionTests(unittest.TestCase):
     """The script stays inside the one 3D closure and reuses `reducedMotion`, not a second copy."""
 

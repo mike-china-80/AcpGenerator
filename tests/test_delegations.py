@@ -373,10 +373,11 @@ class OverlayTests(unittest.TestCase):
 class ServedTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.running = fixtures.RunningServer(runs=3, running=True, questions=True)
+        cls.running = fixtures.RunningServer(runs=4, running=True, questions=True)
         cls.run_id = cls.running.run_ids[0]
         cls.other = cls.running.run_ids[1]
         cls.recorded = cls.running.run_ids[2]
+        cls.codex = cls.running.run_ids[3]
 
     @classmethod
     def tearDownClass(cls):
@@ -412,10 +413,27 @@ class ServedTests(unittest.TestCase):
         sentences["transcript"] = self.sentence(body)
         self.assertEqual(len(set(sentences.values())), 3, sentences)
         self.assertIn("Read from the transcript", sentences["transcript"])
-        self.assertIn("does not report delegations", sentences["empty"], "the seeded runs are vibe runs")
+        # v2.9.12 (R-OG-100): a reporting kind never gets case 5 - it gets the none-reported sentence.
+        self.assertIn("reported no delegation", sentences["empty"], "the seeded runs are vibe runs")
+        self.assertNotIn("does not report delegations", sentences["empty"])
         self.assertIn("cannot say who was consulted", sentences["none"])
         self.assertIn('data-source="transcript"', body)
         self.assertIn("declared and used", body)
+
+    def test_a_codex_run_with_an_empty_transcript_keeps_the_no_report_kind_sentence(self):
+        """R-OG-77.2 case 5 / R-OG-100.1: only a kind outside `REPORTING_KINDS` gets it."""
+
+        path = self.running.root / "transcripts" / self.codex / "plan"
+        path.mkdir(parents=True, exist_ok=True)
+        (path / "1.jsonl").write_text(json.dumps(
+            {"dir": "in", "type": "assistant", "message": {"content": [{"type": "text", "text": "hi"}]}}) + "\n",
+            encoding="utf-8")
+        _s, _h, body = self.running.get(f"/map?run={self.codex}")
+        sentence = self.sentence(body)
+        self.assertIn("does not report delegations", sentence)
+        self.assertIn("codex", sentence)
+        self.assertNotIn("reported no delegation", sentence)
+        self.assertIn('data-source="transcript"', body)
 
     def test_a_recorded_run_shows_the_records_and_the_outcomes(self):
         store = Store(self.running.root)
