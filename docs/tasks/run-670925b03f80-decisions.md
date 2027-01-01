@@ -335,3 +335,37 @@ Review attempt 6 (HEAD f8687a7, read-only) REJECT: blocking defects D1-D3 persis
 
 Accepted in dev with reservations after 2 returns:
 Review attempt 9 (read-only, HEAD d5d9ffd): P1-spec/P2-tests/P3-docs present and well-formed (v2.9.12 first row EN:123/FR:134, §100 R-OG-100.1-.8 both files, six test modules, single deliberate expectation change at test_delegations.py:415-418, CHANGELOG:14). Blocking: D1 console-owned orchestration/ implementation E1-E12 absent (0 files under orchestration/, no REPORTING_KINDS/identify_acp, kind=="claude" still at __main__.py:594/601/743/755 and server.py:3822, VibeAcp has no on_message — vibe plants red by construction); D2 PINS not re-pinned, pair MOVED (cf459fd8/3037, b7825f38/3152 vs pin dd6baab0/2945, 17797ada/3051 at 5633986); D3 task note v2.9.12.md:63-65 claims a re-pin commit not in the tree. Tester APPROVE-WITH-RESERVATIONS on increments; ITSO REJECT for the commit (clean secrets/PII/dependency scan, no KEV match). Missing evidence: full suite not run (python denied, Windows venv), plant reddening and 3D Not Tested, spec-gate/ITSO re-issue at new blobs owed. Phase dev: recorded as reservations, no operator question; fixable defects still fail review, D1-D3 returned to implement. Records in docs/plans/run-670925b03f80-review-9.md + decisions appendix; commit denied by approval callback, left uncommitted in working tree.
+
+## Validate step record, attempt 2 (phase dev; read-only validation)
+
+- Validate attempt 2, read-only, recorded by the validate step. Re-measured on the
+  current tree: D1 persists (no `REPORTING_KINDS`/`identify_acp` in
+  `orchestration/delegations.py`; `kind == "claude"` still at `__main__.py:594/:601/:743/:755`
+  and `web/server.py:3822`; `VibeAcp` has no `on_message`; `Tracker.feed` parses only Claude
+  stream-json), so all vibe plants are red by construction; D2 persists (`pins.py` still pins
+  `dd6baab0…`/2945, `17797ada…`/3051 at `5633986…`; pair on disk `cf459fd8…`/3037,
+  `b7825f38…`/3152 → MOVED); D3 persists (`docs/tasks/v2.9.12.md:63-65` claims a re-pin commit
+  not in the tree). Passing criteria re-verified: `v2.9.12` first row identical in both spec
+  files (R-OG-25); §100 R-OG-100.1–.8 with RFC 2119 + `*Check:*` in EN and FR; six P2 test
+  modules incl. `tests/test_vibe_delegations.py`; the single deliberate expectation change at
+  `tests/test_delegations.py:415-418`; `CHANGELOG.md` `### Fixed (v2.9.12)`; task note
+  `docs/tasks/v2.9.12.md` and release note `docs/releases/v2.9.12.md` present. Missing
+  evidence (stated, not estimated): full suite not executed (`python` denied by the approval
+  callback); spec-gate re-run and ITSO verdict re-issue at the new blobs owed; plant
+  reddening and 3D rendering Not Tested.
+- Question to the Project Lead (`team_lead`, `agents/team_lead.md`, child
+  `team_lead_validate_3_9_12_at2`): with D1-D3 unresolved and the suite unexecuted in dev,
+  should validate return ok=true with remaining non-empty, or ok=false? Answer: **ok=false** —
+  team_lead rule 10 records findings as reservations and never converts a measured failure
+  into a pass; R-A-55 makes a non-empty `remaining` reopen implement; R-A-56 dev
+  forced-continuation applies only from the third consecutive refusal and never to a result
+  listing remaining increments. Choice taken: ok=false with remaining =
+  ["console-owned orchestration/ implementation E1-E12", "PINS re-pin + spec-gate/ITSO
+  re-issue at the new blobs"]. No operator question posed (phase dev, no open decision here).
+- This record is committed on the task branch if the approval callback allows git; when it
+  denies git (as in earlier runs), the record stays in the working tree.
+
+## Questions to the Project Lead: validate
+
+- Question: With D1-D3 unresolved and the suite unexecuted in phase dev, should validate return ok=true with remaining non-empty, or ok=false?
+  Answer: ok=false (team_lead_validate_3_9_12_at2): rule 10 records findings as reservations but never converts a measured failure into a pass; R-A-55 makes non-empty remaining reopen implement; R-A-56 forced-continuation applies only from the third consecutive refusal and never to a result listing remaining increments. remaining = [console-owned orchestration/ implementation E1-E12, PINS re-pin + spec-gate/ITSO re-issue at the new blobs].
