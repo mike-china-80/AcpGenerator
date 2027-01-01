@@ -683,3 +683,42 @@ Review attempt 15 (read-only): declared increments P1-spec/P2-tests/P3-docs veri
 
 - Question: In phase dev, with review-returned defects D1 (E1-E12 absent) and D2 (PINS not re-pinned, pair MOVED) undelivered by implement and the suite red, does validate return ok=false with remaining, or does rule 10 force ok=true?
   Answer: ok=false with remaining=[D1, D2]: rule 10 covers open decisions, withheld verdicts and advisories, not fixable defects ('a defect that implement can fix still fails review'); with_remaining keeps the attempt failed until remaining is empty (team_lead subagent, agents/team_lead.md).
+
+- **Full-suite gate.** the full suite is red on the integrated branch (shard 1, shard 2, shard 3, shard 5, shard 6, shard 7, shard 8, shard 9, shard 10, shard 11, shard 14, shard 16, shard 17, shard 18, shard 19, shard 20). Phase dev.
+
+## Review attempt 16 (read-only): declared increments P1-spec/P2-tests/P3-docs verified; D1/D2 still blocking
+
+- Delegated reviews: tester subagent (`agents/tester.md`, child
+  `tester_review_3_9_12_at16`) — P1-spec APPROVE, P2-tests
+  APPROVE-WITH-RESERVATIONS (suite unexecuted: python denied, .venv is a Windows
+  venv; plants statically red), P3-docs APPROVE, no carrier drift; D1/D2
+  CONFIRMED BLOCKING by re-measurement. ITSO subagent (`agents/itso.md`, child
+  `itso_review_3_9_12_at16`) — REJECT bound to the measured blobs EN
+  `cf459fd8…8417`/3037 + FR `b7825f38…5892c`/3152 (2027-01-01T07:02Z); blocking
+  S-1 (= D1) and S-2 (= D2); secrets scan clean; R-OG-100.4/.6/.8 verified in
+  both languages and respected by the plants; no new sink; KEV/dependency check
+  partial (web_search only, `requirements-db.lock` absent) — advisory.
+- D1 — console-owned `orchestration/` implementation E1-E12 still absent:
+  0 hits for `REPORTING_KINDS`/`identify_acp` in all 31 `orchestration/` files;
+  `kind == "claude"` still at `__main__.py:594/:601/:743/:755` and
+  `server.py:3822`; `VibeAcp` (`backends.py:1028`) has no `on_message`; 0
+  `unreported` in `app.js`/`app.css`, `uShape` 0–2 only, no `unreported` mark in
+  the `map_3d` SVG fallback.
+- D2 — `orchestration/pins.py` still pins `dd6baab0…`/2945 + `17797ada…`/3051
+  at `5633986…` while the pair on disk measures `cf459fd8…`/3037 +
+  `b7825f38…`/3152 → MOVED; spec gate and ITSO verdict void at the current
+  blobs until re-pinned in its own commit and re-issued.
+- Missing mandatory evidence: full suite not green on the reviewed commit
+  (implement recorded it red on shards 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 14,
+  16, 17, 18, 19, 20); no re-execution possible here (python denied).
+- Choice taken (phase dev, rule 10; binding answer on record from attempt 15:
+  fixable defects still fail review): fail the review (ok=false), remaining =
+  [D1, D2]; no operator question posed (no open decision here).
+- Record: `docs/plans/run-670925b03f80-review-16.md`.
+
+## Questions to the Project Lead: review
+
+- Question: Tester subagent acceptance verification of P1/P2/P3 and D1/D2 (role tester, agents/tester.md)
+  Answer: P1 APPROVE, P2 APPROVE-WITH-RESERVATIONS (suite unexecuted, plants statically red), P3 APPROVE; D1 and D2 CONFIRMED BLOCKING by re-measurement.
+- Question: ITSO subagent security review of the diff (role itso, agents/itso.md)
+  Answer: REJECT bound to EN cf459fd8…/3037 + FR b7825f38…/3152; blocking S-1/S-2 (= D1/D2); secrets scan clean; no new sink; KEV check partial — advisory.
